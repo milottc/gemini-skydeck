@@ -18,15 +18,15 @@
 <!-- Microsoft Windows Tile (Optional, makes it look good when pinned to Start) -->
 <meta name="msapplication-TileImage" content="144.png">
 <title>SkyDeck 737 · Pro</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<meta name="description" content="SkyDeck 737 Pro — 3D flight simulator with real-world satellite terrain, real OpenStreetMap 3D buildings, detailed aircraft fleet, live weather radar, and global multiplayer.">
+<meta property="og:title" content="SkyDeck 737 · Pro">
+<meta property="og:description" content="3D flight simulator with real-world satellite terrain, real OpenStreetMap 3D buildings, detailed aircraft fleet, live weather radar, and global multiplayer.">
 <style>
 /* ============================================================ */
 /* BABYLON FLIGHT 737 · SOLID GAME UI                           */
 /* ============================================================ */
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{width:100%;height:100%;overflow:hidden;background:#070d19;color:#e6edf6;font-family:'Plus Jakarta Sans','Segoe UI',system-ui,-apple-system,sans-serif;font-weight:500;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+html,body{width:100%;height:100%;overflow:hidden;background:#0b1220;color:#e6edf6;font-family:'Inter','Segoe UI',system-ui,-apple-system,sans-serif;font-weight:500;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 #renderCanvas{width:100%;height:100%;display:block;outline:none;touch-action:none}
 
 ::-webkit-scrollbar{width:10px;height:10px}
@@ -370,8 +370,17 @@ body.cockpit #flightSidebar{opacity:.82}
 .faultBtn.clear:hover{background:#166534;border-color:#4ade80}
 .faultBtn.imgOn{background:#7c2d12;border-color:#f97316;color:#fed7aa}
 
-#tcas{right:20px;bottom:262px;width:200px;height:200px;padding:10px}
-#tcasCanvas{display:block;width:180px;height:180px;border-radius:8px}
+#tcas{right:20px;bottom:262px;width:216px;padding:7px 8px;pointer-events:auto}
+#tcasHdr{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;font-size:10px;font-weight:700;letter-spacing:1px;color:#67e8f9}
+#tcasRngBtn{padding:2px 7px;border-radius:5px;background:#0e1b33;border:1px solid rgba(56,189,248,.45);color:#bae6fd;font:700 9.5px monospace;cursor:pointer}
+#tcasRngBtn:hover{background:#163056;border-color:#22d3ee;color:#fff}
+#tcasCanvas{display:block;width:200px;height:200px;border-radius:8px;cursor:pointer}
+#tcasTrackBar{display:none;align-items:center;justify-content:space-between;gap:4px;margin-top:5px;padding:4px 6px;border-radius:6px;background:rgba(14,116,144,.28);border:1px solid rgba(34,211,238,.45);font:700 9.5px/1.2 monospace;color:#e0f2fe}
+#tcasTrackBar.show{display:flex}
+#tcasTrackTxt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tcasTrackBtns{display:flex;gap:3px;flex-shrink:0}
+#tcasTrackBtns button{padding:2px 5px;border-radius:4px;background:#0f2744;border:1px solid #38bdf8;color:#bae6fd;font:700 9px monospace;cursor:pointer}
+#tcasTrackBtns button:hover{background:#0284c7;color:#fff}
 
 /* ============ TOUCH UI ============ */
 #touchUI{display:none;position:fixed;inset:0;z-index:30;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -541,6 +550,7 @@ body.mobile #fms{top:52px;left:2vw}
 .mpPilot:last-child{border-bottom:none}
 .mpPilotName{color:#38bdf8;font-weight:700}
 .mpPilotSub{color:#8ba3c0;font-size:10px;font-family:monospace}
+#mpPanel .mpPilot button.on{background:#0e7490;border-color:#22d3ee;color:#ecfeff}
 #mpChatLog{height:120px;overflow:auto;background:#050a14;border:1px solid #1e324d;border-radius:8px;padding:7px;margin:6px 0;font-size:11px;line-height:1.45}
 #mpChatLog div{margin-bottom:3px}
 #mpLabels{position:fixed;inset:0;pointer-events:none;z-index:9;overflow:hidden}
@@ -549,6 +559,10 @@ body.mobile #fms{top:52px;left:2vw}
   background:rgba(6,14,28,.82);border:1px solid rgba(56,189,248,.65);
   color:#e0f2fe;font:700 10px/1.25 monospace;white-space:nowrap;
   box-shadow:0 2px 8px rgba(0,0,0,.5);
+}
+.mpLabel.tracked{
+  background:rgba(8,47,73,.92);border-color:#22d3ee;color:#a5f3fc;
+  box-shadow:0 0 14px rgba(34,211,238,.55);
 }
 #fpHudPill{
   position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:11;
@@ -943,456 +957,218 @@ body.cockpit #flightSidebar{opacity:.94}
   to{box-shadow:0 3px 0 #000,0 0 20px rgba(251,191,36,.6)}
 }
   /* ============================================================ */
-/* HOME SCREEN · FLIGHT DECK DISPATCH                           */
+/* HOME SCREEN REBUILD                                          */
 /* ============================================================ */
 
-/* Full-bleed atmospheric backdrop */
+/* Overlay: full-bleed scene, raised above in-flight HUD chrome */
 #overlay {
   position: fixed;
   inset: 0;
   z-index: 9999;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  background-color: #050a14;
-  background-image:
-    radial-gradient(ellipse 85% 60% at 50% 0%, rgba(14, 116, 144, 0.18) 0%, transparent 65%),
-    linear-gradient(180deg, rgba(4, 9, 18, 0.64) 0%, rgba(5, 11, 22, 0.84) 42%, rgba(4, 8, 16, 0.96) 100%),
-    url('/src/assets/images/hero_skydeck_runway_1795051061701.jpg');
-  background-size: cover;
-  background-position: center 28%;
-  background-attachment: fixed;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 68px 24px 28px;
+  justify-content: center;
+  background: #000;
+  overflow: auto;
+  padding: 24px;
 }
 #overlay.hidden { display: none; }
 
-/* Starfield canvas (mobile-only fallback layer) */
+/* ── Starfield canvas ── */
 #homeStars {
   position: fixed; inset: 0; pointer-events: none; z-index: 0;
 }
-body:not(.mobile) #homeStars { display: none !important; }
+/* Starfield is mobile-only per request: hide it on desktop */
+body:not(.mobile) #homeStars{display:none!important}
+/* Make homeCard sit above starfield */
+.homeCard { position: relative; z-index: 1; }
 
-/* Master dispatch shell */
+/* Master card */
 .homeCard {
   position: relative;
-  z-index: 1;
-  width: min(1240px, 100%);
-  max-height: calc(100dvh - 92px);
-  min-height: min(640px, calc(100dvh - 92px));
+  width: min(1060px, 96vw);
+  max-height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
-  background: rgba(8, 14, 26, 0.78);
-  backdrop-filter: blur(18px) saturate(1.15);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  border-radius: 16px;
-  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: #09101e;
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: 8px;
+  box-shadow: 0 40px 120px rgba(0,0,0,.95);
   overflow: hidden;
 }
 
-/* ---------- HERO STAGE ---------- */
+/* ---------- HERO ---------- */
 .homeHero {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.85fr);
-  align-items: end;
-  gap: 24px;
-  padding: 22px 30px 20px;
-  text-align: left;
-  background:
-    linear-gradient(100deg, rgba(6, 12, 24, 0.92) 0%, rgba(7, 15, 29, 0.72) 55%, rgba(6, 12, 24, 0.88) 100%),
-    url('/src/assets/images/hero_skydeck_runway_1795051061701.jpg');
-  background-size: cover;
-  background-position: center 44%;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 20px 40px 14px;
+  text-align: center;
+  background: #000;
+  border-bottom: 1px solid rgba(255,255,255,.06);
   flex-shrink: 0;
   overflow: hidden;
 }
+/* Subtle cyan radial behind the title */
+.homeHero::before {
+  content: '';
+  position: absolute;
+  top: -20px; left: 50%;
+  transform: translateX(-50%);
+  width: 600px; height: 240px;
+  background: radial-gradient(ellipse, rgba(34,211,238,.07) 0%, transparent 70%);
+  pointer-events: none;
+}
+/* Thin bottom rule */
 .homeHero::after {
   content: '';
   position: absolute;
-  inset: auto 0 0 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.45), transparent);
-  pointer-events: none;
-}
-
-.heroLeft {
-  position: relative;
-  z-index: 1;
-  min-width: 0;
-}
-.heroKicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: #38bdf8;
-  margin-bottom: 8px;
-}
-.heroLiveDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 10px rgba(34, 197, 94, 0.85);
+  bottom: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 200px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(34,211,238,.5), transparent);
 }
 
 .heroTitle {
-  font-family: 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif;
-  font-size: clamp(36px, 4.4vw, 56px);
-  letter-spacing: 3px;
-  font-weight: 800;
+  font-size: 36px;
+  letter-spacing: 8px;
+  font-weight: 900;
   text-transform: uppercase;
-  line-height: 0.95;
-  color: #f8fafc;
-  margin: 0 0 10px;
-  text-wrap: balance;
+  line-height: 1;
+  color: #fff;
+  margin: 0 0 8px;
 }
 .heroTitle span {
   color: #22d3ee;
+  text-shadow: 0 0 30px rgba(34,211,238,.6), 0 0 80px rgba(34,211,238,.2);
 }
 .heroSub {
-  font-size: 14px;
-  line-height: 1.5;
-  color: #cbd5e1;
+  font-size: 9px;
+  letter-spacing: 2.5px;
+  color: rgba(255,255,255,.22);
   font-weight: 500;
-  max-width: 56ch;
-  margin-bottom: 14px;
-}
-
-/* Unboxed typographic capabilities */
-.heroHighlights {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.4px;
-  color: #94a3b8;
-}
-.heroHighlights span {
-  white-space: nowrap;
-}
-.heroHighlights .dot {
-  color: rgba(56, 189, 248, 0.55);
-}
-
-/* Right hero flight brief card */
-.heroBrief {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 18px;
-  border-radius: 12px;
-  background: rgba(7, 13, 25, 0.82);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(148, 163, 184, 0.18);
-}
-.heroBriefRow {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 12px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
-  padding-bottom: 8px;
-}
-.heroBriefRow:last-of-type {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-.heroBriefLbl {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 1.4px;
   text-transform: uppercase;
-  color: #64748b;
-}
-.heroBriefVal {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
-  font-weight: 600;
-  color: #e2e8f0;
-  text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 240px;
-}
-.heroQuickActions {
-  display: flex;
-  gap: 8px;
-  padding-top: 2px;
-}
-.heroGhostBtn {
-  flex: 1;
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: rgba(15, 23, 42, 0.72);
-  color: #e2e8f0;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-.heroGhostBtn:hover {
-  background: rgba(30, 41, 59, 0.92);
-  border-color: rgba(34, 211, 238, 0.55);
-  color: #f8fafc;
 }
 
-/* ---------- BODY (Navigation rail + 2-col Dispatch) ---------- */
+/* Feature tags — minimal, single line */
+.heroPills {
+  display: flex;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 8px 20px 0;
+  overflow: hidden;
+}
+.heroPill {
+  font-size: 8px;
+  letter-spacing: .8px;
+  color: rgba(255,255,255,.2);
+  font-weight: 600;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-right: 1px solid rgba(255,255,255,.07);
+  white-space: nowrap;
+  transition: color .2s;
+}
+.heroPill:last-child { border-right: none; }
+.heroPill:hover { color: rgba(34,211,238,.7); }
+
+/* ---------- BODY (two-column) ---------- */
 .homeBody {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: auto;
   display: grid;
-  grid-template-columns: 186px minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-columns: 164px minmax(0,1.35fr) minmax(0,1fr);
   align-content: start;
 }
-#homeMenu {
-  position: sticky;
-  top: 0;
-  grid-column: 1;
-  grid-row: 1 / span 2;
-  align-self: start;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 100%;
-  padding: 18px 12px;
-  background: rgba(6, 11, 22, 0.72);
-  border-right: 1px solid rgba(148, 163, 184, 0.12);
+#homeMenu{
+  position:sticky;top:0;grid-column:1;grid-row:1 / span 2;align-self:start;
+  display:flex;flex-direction:column;gap:6px;min-height:100%;
+  padding:16px 10px;background:#070d1a;border-right:1px solid #1a2540;
 }
-.homeMenuLabel {
-  margin: 0 8px 8px;
-  color: #64748b;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.8px;
-  text-transform: uppercase;
+.homeMenuLabel{
+  margin:0 6px 6px;color:#526b86;font-size:8px;font-weight:800;
+  letter-spacing:2px;text-transform:uppercase;
 }
-.homeNavItem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 40px;
-  padding: 9px 12px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: #94a3b8;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: 0.2px;
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+.homeNavItem{
+  display:flex;align-items:center;gap:10px;width:100%;padding:10px 11px;
+  border:1px solid transparent;border-radius:7px;background:transparent;
+  color:#8297b0;font-family:inherit;font-size:10px;font-weight:700;line-height:1.2;
+  letter-spacing:.7px;text-align:left;
+  text-transform:uppercase;cursor:pointer;transition:background .15s,color .15s,border-color .15s;
 }
-.homeNavItem .navIcon {
-  width: 16px;
-  color: #64748b;
-  font-size: 13px;
-  text-align: center;
-  flex-shrink: 0;
+.homeNavItem .navIcon{width:16px;color:#56718c;font-size:13px;text-align:center}
+.homeNavItem:hover{color:#dbeafe;background:#101b2d}
+.homeNavItem[aria-current="page"]{
+  color:#a5f3fc;background:rgba(8,145,178,.14);border-color:rgba(34,211,238,.2);
 }
-.homeNavItem:hover {
-  color: #f1f5f9;
-  background: rgba(30, 41, 59, 0.55);
-}
-.homeNavItem[aria-current="page"] {
-  color: #ecfeff;
-  background: rgba(14, 116, 144, 0.24);
-  border-color: rgba(34, 211, 238, 0.35);
-}
-.homeNavItem[aria-current="page"] .navIcon {
-  color: #22d3ee;
-}
-.homeNavSep {
-  height: 1px;
-  background: rgba(148, 163, 184, 0.12);
-  margin: 8px 6px;
-}
-
-.homeCol { padding: 20px 24px 22px; }
-.homeMain {
-  grid-column: 2;
-  border-right: 1px solid rgba(148, 163, 184, 0.12);
-}
-.homeSide {
-  background: rgba(6, 11, 22, 0.45);
-}
-.homeControlsFull { grid-column: 2 / span 2; }
+.homeNavItem[aria-current="page"] .navIcon{color:#22d3ee}
+.homeCol { padding: 14px 20px 16px; }
+.homeMain { grid-column:2; border-right: 1px solid #1a2540; }
+.homeSide { background: #070d1a; }
+.homeControlsFull{grid-column:2 / span 2}
 
 .homeColHead {
-  font-family: 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif;
-  font-size: 15px;
-  letter-spacing: 2px;
-  color: #e2e8f0;
-  font-weight: 700;
-  margin-bottom: 12px;
-  padding-bottom: 7px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: #22d3ee;
+  font-weight: 800;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #1a2540;
   text-transform: uppercase;
 }
-.homeColHead:not(:first-child) { margin-top: 22px; }
+.homeColHead:not(:first-child) { margin-top: 16px; }
 
-/* ---------- FIELDS & SUBCARDS ---------- */
-.setupSubCard {
-  background: rgba(10, 17, 32, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  border-radius: 10px;
-  padding: 14px;
-  margin-bottom: 12px;
-}
-.field { margin-bottom: 12px; }
+/* ---------- FIELDS ---------- */
+.field { margin-bottom: 8px; }
 .field:last-child { margin-bottom: 0; }
 .field label {
   display: block;
-  font-size: 11px;
-  letter-spacing: 0.9px;
-  color: #94a3b8;
-  margin-bottom: 6px;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  color: #5a7a9a;
+  margin-bottom: 4px;
   text-transform: uppercase;
   font-weight: 700;
 }
-.field label .opt { color: #64748b; font-weight: 500; text-transform: none; letter-spacing: 0; }
-.field select, .field input, #airportSearch {
+.field label .opt { color: #3a5060; font-weight: 500; }
+.field select, .field input {
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  background: #070e1b;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 8px;
-  color: #f1f5f9;
+  padding: 7px 10px;
+  background: #0a0f1c;
+  border: 1px solid #1e2e48;
+  border-radius: 5px;
+  color: #d0dff0;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color .15s;
 }
-#airportSearch {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12.5px;
-  margin-bottom: 8px;
-}
-.field select:focus, .field input:focus, #airportSearch:focus {
-  border-color: #22d3ee;
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16);
-}
+.field select:focus, .field input:focus { border-color: #22d3ee; }
 .field select { cursor: pointer; }
-.field select option { background: #0a1324; color: #f1f5f9; }
+.field select option { background: #0a0f1c; color: #e6edf6; }
 
 .fieldRow {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.fieldRow:last-child { margin-bottom: 0; }
-.fieldRow .field { margin-bottom: 0; }
-
-/* Flight Plan inline buttons & chips */
-.fpActionsRow {
-  display: flex;
   gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-top: 10px;
+  margin-bottom: 8px;
 }
-.fpBtnPrimary {
-  min-height: 36px;
-  padding: 7px 14px;
-  border-radius: 7px;
-  border: 1px solid rgba(34, 211, 238, 0.6);
-  background: rgba(14, 116, 144, 0.45);
-  color: #ecfeff;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-}
-.fpBtnPrimary:hover {
-  background: rgba(8, 145, 178, 0.72);
-  border-color: #22d3ee;
-}
-.fpBtnGhost {
-  min-height: 36px;
-  padding: 7px 12px;
-  border-radius: 7px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(15, 23, 42, 0.7);
-  color: #cbd5e1;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-.fpBtnGhost:hover {
-  background: rgba(30, 41, 59, 0.9);
-  color: #f8fafc;
-}
-#homeFpSummary {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11.5px;
-  color: #7dd3fc;
-}
-.fpRouteChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-.fpChip {
-  font: 600 11px 'JetBrains Mono', monospace;
-  padding: 3px 8px;
-  border-radius: 5px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(56, 189, 248, 0.26);
-  color: #bae6fd;
-}
-.fpChip.dest {
-  background: rgba(8, 145, 178, 0.22);
-  border-color: rgba(34, 211, 238, 0.55);
-  color: #ecfeff;
-}
+.fieldRow .field { margin-bottom: 0; }
 
 /* Custom location sub-panel */
 #customRow {
-  margin-top: 10px;
-  padding: 12px;
-  background: rgba(10, 17, 32, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  border-radius: 8px;
+  margin-top: 8px;
+  padding: 10px;
+  background: #0a1424;
+  border: 1px solid #1e2e48;
+  border-radius: 6px;
 }
 .customGrid {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  gap: 10px;
+  gap: 8px;
 }
 .customGrid .field { margin-bottom: 0; }
 
@@ -1400,97 +1176,61 @@ body:not(.mobile) #homeStars { display: none !important; }
 .checkRow {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 8px 12px;
-  background: #070e1b;
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  border-radius: 8px;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #0a0f1c;
+  border: 1px solid #1e2e48;
+  border-radius: 5px;
   cursor: pointer;
-  margin-bottom: 8px;
-  transition: border-color 0.15s;
+  margin-bottom: 6px;
+  transition: border-color .15s;
   user-select: none;
 }
-.checkRow:hover { border-color: rgba(56, 189, 248, 0.45); }
+.checkRow:hover { border-color: #2a3a58; }
 .checkRow input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
+  width: 14px; height: 14px;
   accent-color: #22d3ee;
   cursor: pointer;
   margin: 0;
   flex-shrink: 0;
 }
 .checkLabel {
-  font-size: 12px;
-  letter-spacing: 0.4px;
-  color: #e2e8f0;
-  font-weight: 600;
-}
-
-/* Clean surface notes (no border-left stripe) */
-.hint {
-  font-size: 12px;
-  line-height: 1.55;
-  color: #94a3b8;
-  font-weight: 500;
-  padding: 11px 13px;
-  background: rgba(10, 17, 32, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  border-radius: 8px;
-  margin-bottom: 12px;
-}
-.hint:last-child { margin-bottom: 0; }
-.hint b { color: #e2e8f0; font-weight: 700; }
-
-/* Challenge button & multiplayer status */
-#mpHomeStatus {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11.5px;
-  color: #38bdf8;
-  margin-top: 8px;
-}
-#cwChallengeBtn {
-  width: 100%;
-  min-height: 40px;
-  padding: 9px 14px;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  color: #bae6fd;
-  font-family: inherit;
-  font-size: 12.5px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #c0d0e0;
   font-weight: 700;
-  letter-spacing: 0.3px;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  text-transform: uppercase;
 }
-#cwChallengeBtn:hover {
-  background: rgba(14, 116, 144, 0.25);
-  border-color: #22d3ee;
-  color: #f8fafc;
+
+/* Hint blocks */
+.hint {
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #6a8aaa;
+  font-weight: 500;
+  padding: 7px 10px;
+  background: #0a0f1c;
+  border-left: 2px solid #22d3ee;
+  border-radius: 4px;
+  margin-bottom: 0;
 }
-.cwSubText {
-  font-size: 11.5px;
-  color: #94a3b8;
-  line-height: 1.45;
-}
+.hint b { color: #c0d8f0; font-weight: 700; }
 
 /* ---------- CONTROLS (full-width collapsible) ---------- */
 .homeControlsFull {
   grid-column: 2 / span 2;
-  border-top: 1px solid rgba(148, 163, 184, 0.12);
-  padding: 4px 24px 8px;
+  border-top: 1px solid #1a2540;
+  padding: 0 20px;
 }
 .controlsDetails summary {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 0;
-  font-family: 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif;
-  font-size: 14px;
-  letter-spacing: 2px;
-  color: #cbd5e1;
-  font-weight: 700;
+  padding: 9px 0;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: #5a7a9a;
+  font-weight: 800;
   text-transform: uppercase;
   cursor: pointer;
   list-style: none;
@@ -1502,68 +1242,53 @@ body:not(.mobile) #homeStars { display: none !important; }
   color: #22d3ee;
   font-size: 12px;
   display: inline-block;
-  transition: transform 0.2s;
+  transition: transform .2s;
   flex-shrink: 0;
 }
 .controlsDetails[open] summary::before { transform: rotate(90deg); }
 .controlsDetails summary:hover,
-.controlsDetails[open] summary { color: #f8fafc; }
+.controlsDetails[open] summary { color: #e6edf6; }
 .controlsDetails .keys {
   display: grid;
   grid-template-columns: auto 1fr auto 1fr;
-  gap: 8px 20px;
-  font-size: 12px;
-  color: #cbd5e1;
-  padding: 0 0 16px;
+  gap: 6px 20px;
+  font-size: 11px;
+  color: #a5b8d0;
+  padding: 0 0 18px;
   background: transparent;
   border: none;
   border-radius: 0;
   margin: 0;
 }
 .controlsDetails .keys b {
-  font-family: 'JetBrains Mono', monospace;
-  color: #f8fafc;
-  font-weight: 600;
-  font-size: 11px;
-  padding: 3px 8px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.26);
+  color: #e6edf6;
+  font-weight: 700;
+  font-size: 10.5px;
+  padding: 2px 8px;
+  background: #1e2a44;
+  border: 1px solid #3a4a68;
   border-radius: 5px;
-  letter-spacing: 0.2px;
+  letter-spacing: .3px;
   white-space: nowrap;
   align-self: center;
 }
-#wii-sync-btn {
-  min-height: 36px;
-  padding: 7px 14px;
-  border-radius: 7px;
-  background: rgba(15, 23, 42, 0.85);
-  color: #bae6fd;
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-#wii-sync-btn:hover { border-color: #22d3ee; color: #fff; }
 
-/* ---------- FOOTER LAUNCH BAR ---------- */
+/* ---------- FOOTER ---------- */
 .homeFoot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 14px 24px;
-  border-top: 1px solid rgba(148, 163, 184, 0.14);
-  background: rgba(5, 10, 20, 0.92);
+  padding: 10px 20px;
+  border-top: 1px solid #1a2540;
+  background: #060c18;
   flex-shrink: 0;
 }
 #loadStatus {
-  font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
-  color: #38bdf8;
+  color: #22d3ee;
   font-weight: 600;
-  letter-spacing: 0.4px;
+  letter-spacing: .5px;
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1571,42 +1296,37 @@ body:not(.mobile) #homeStars { display: none !important; }
   white-space: nowrap;
 }
 #startBtn {
-  margin-top: 0;
-  width: auto;
+  padding: 15px 52px;
   min-width: 240px;
-  min-height: 46px;
-  padding: 13px 40px;
-  border: 1px solid #67e8f9;
-  border-radius: 10px;
-  background: #22d3ee;
-  color: #04101d;
-  font-family: 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif;
-  font-size: 17px;
-  letter-spacing: 3px;
-  font-weight: 800;
+  border: none;
+  border-radius: 4px;
+  background: #06b6d4;
+  color: #000;
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 5px;
+  font-weight: 900;
   text-transform: uppercase;
-  white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(6, 182, 212, 0.32);
-  transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+  transition: background .15s, transform .08s, box-shadow .15s;
 }
 #startBtn:hover:not(:disabled) {
-  background: #67e8f9;
+  background: #22d3ee;
   transform: translateY(-1px);
-  box-shadow: 0 12px 32px rgba(34, 211, 238, 0.45);
+  box-shadow: 0 8px 32px rgba(6,182,212,.4);
 }
 #startBtn:active:not(:disabled) {
   transform: translateY(1px);
-  box-shadow: 0 4px 14px rgba(6, 182, 212, 0.28);
+  box-shadow: none;
 }
 #startBtn:disabled {
-  opacity: 0.45;
+  opacity: .3;
   cursor: wait;
 }
 
 /* Keep account progress visible over the home screen without showing flight controls. */
 body:has(#overlay:not(.hidden)) #flightSidebar{
-  display:flex;top:14px;right:auto;bottom:auto;left:24px;z-index:10000;width:auto;height:auto;
+  display:flex;top:10px;right:auto;bottom:auto;left:10px;z-index:10000;width:auto;height:auto;
   padding:0;border:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;
   box-shadow:none;overflow:visible;pointer-events:none;
 }
@@ -1614,13 +1334,16 @@ body:has(#overlay:not(.hidden)) .sidebarTitle,
 body:has(#overlay:not(.hidden)) #sidebarInfo{display:none}
 body:has(#overlay:not(.hidden)) #sidebarContent{display:flex;flex:none;overflow:visible}
 body:has(#overlay:not(.hidden)) #flightSidebar #careerHud{
-  flex-direction:row;align-items:center;gap:8px;padding:7px 11px;border:1px solid rgba(148,163,184,.2);
-  border-radius:11px;background:rgba(8,14,26,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-  box-shadow:0 10px 28px rgba(0,0,0,.45);
+  flex-direction:row;align-items:center;gap:6px;padding:7px 9px;border:1px solid #263652;
+  border-radius:12px;background:#111a2e;box-shadow:0 3px 0 #000,0 10px 30px rgba(0,0,0,.5);
 }
 body:has(#overlay:not(.hidden)) #flightSidebar .chBtn,
 body:has(#overlay.hidden) #flightSidebar .chBtn{display:none}
-body:has(#overlay:not(.hidden)) #flightSidebar .chStat{min-height:0;padding:4px 9px}
+body:has(#overlay:not(.hidden)) #flightSidebar .chStat{min-height:0;padding:5px 9px}
+/* Push overlay content below the career HUD */
+#overlay {
+  padding-top: 60px;
+}
 
 /* Hide in-flight chrome that would otherwise float above the home overlay */
 body:has(#overlay:not(.hidden)) #hudBar,
@@ -1632,41 +1355,31 @@ body:has(#overlay:not(.hidden)) #fpHudPill {
 }
 
 /* ---------- RESPONSIVE ---------- */
-@media (max-width: 960px) {
-  .homeHero {
-    grid-template-columns: 1fr;
-    gap: 16px;
-    padding: 22px 22px 20px;
-  }
-  .heroBriefVal { max-width: none; }
-}
 @media (max-width: 800px) {
-  #overlay { padding: 60px 10px 14px; align-items: flex-start; }
-  .homeCard { min-height: auto; max-height: none; border-radius: 12px; }
-  .homeHero { padding: 18px 18px 16px; }
-  .homeBody { grid-template-columns: 124px minmax(0,1fr); }
-  #homeMenu { grid-column: 1; grid-row: 1 / span 3; padding: 14px 8px; }
-  .homeMain, .homeSide, .homeControlsFull { grid-column: 2; }
-  .homeMain { border-right: none; border-bottom: 1px solid rgba(148, 163, 184, 0.12); }
-  .homeCol { padding: 16px 16px 18px; }
-  .homeControlsFull { padding: 4px 16px 8px; }
+  #overlay { padding: 10px; align-items: flex-start; }
+  .homeCard { max-height: calc(100vh - 20px); border-radius: 12px; }
+  .homeHero { padding: 20px 18px 16px; }
+  .homeHero h1 { font-size: 20px; letter-spacing: 4px; }
+  .homeHero h2 { font-size: 9.5px; letter-spacing: 1.5px; }
+  .homeEye { font-size: 9px; letter-spacing: 3px; }
+  .homeBody { grid-template-columns: 118px minmax(0,1fr); }
+  #homeMenu{grid-column:1;grid-row:1 / span 3;padding:14px 7px}
+  .homeMain,.homeSide,.homeControlsFull{grid-column:2}
+  .homeMain { border-right: none; border-bottom: 2px solid #263652; }
+  .homeControlsFull{grid-column:2}
+  .homeCol { padding: 18px 18px 20px; }
+  .homeControlsFull { padding: 0 18px; }
   .controlsDetails .keys { grid-template-columns: auto 1fr; }
   .fieldRow { grid-template-columns: 1fr; }
   .customGrid { grid-template-columns: 1fr; }
   .homeFoot {
     flex-direction: column-reverse;
-    padding: 14px 16px;
+    padding: 14px 18px;
     gap: 10px;
     align-items: stretch;
   }
   #startBtn { width: 100%; min-width: 0; }
   #loadStatus { text-align: center; }
-}
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-  }
 }
 
 @media (max-width: 700px){
@@ -1826,12 +1539,12 @@ body.pfd-hidden #compass {
 
   /* ===== MOBILE-FRIENDLY PASS (touch screens, small phones, short landscape) ===== */
   html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
-  #overlay{min-height:100vh;min-height:100dvh;padding-top:calc(env(safe-area-inset-top,0px) + 64px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 18px);-webkit-overflow-scrolling:touch}
+  #overlay{height:100vh;height:100dvh;padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px);-webkit-overflow-scrolling:touch}
   @media (pointer:coarse){
     #keyHelpBtn,#keyHelpPanel{display:none !important}          /* keyboard-only help */
     button,.tb,.cfgChip,.faultBtn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     #overlay button,#overlay .cfgChip{min-height:44px}
-    #startBtn{min-height:52px;font-size:18px;letter-spacing:3px}
+    #startBtn{min-height:52px;font-size:16px;letter-spacing:3px}
     #overlay input[type=checkbox]{width:22px;height:22px}
     #overlay input[type=range]{height:28px}
     #overlay .sub,#overlay .hint,#overlay .lbl{font-size:12px}
@@ -1839,21 +1552,22 @@ body.pfd-hidden #compass {
   @media (max-width:480px){
     #overlay{padding-left:8px;padding-right:8px}
     .homeCard{width:100%;border-radius:10px}
-    .homeHero{padding:16px 14px 14px}
-    .heroTitle{font-size:32px;letter-spacing:2px}
+    .homeHero{padding:16px 14px 12px}
+    .homeHero h1{font-size:18px;letter-spacing:3px}
     .homeBody{grid-template-columns:58px minmax(0,1fr)}
     #homeMenu{padding:12px 4px;gap:5px}
-    .homeMenuLabel,#homeMenu .homeNavItem>span:not(.navIcon),.homeNavSep{display:none}
+    .homeMenuLabel,#homeMenu .homeNavItem>span:not(.navIcon){display:none}
     .homeNavItem{justify-content:center;padding:10px 4px}
     .homeNavItem .navIcon{width:auto;font-size:15px}
     .homeCol{padding:14px 14px 16px}
-    .homeControlsFull{padding:4px 14px 8px}
-    .heroHighlights{font-size:10.5px}
+    .homeControlsFull{padding:0 14px}
+    .heroPills{gap:6px}
+    .heroPill{font-size:10px;padding:4px 8px}
   }
   @media (max-height:500px) and (orientation:landscape){
     #overlay{align-items:flex-start}
     .homeCard{max-height:none}
-    .homeHero{padding:12px 16px 10px}
+    .homeHero{padding:10px 16px 8px}
     .homeCol{padding:10px 16px 12px}
   }
 
@@ -1880,6 +1594,10 @@ body.pfd-hidden #compass {
     <button id="toolsMenuBtn" class="hudBtn" type="button" aria-expanded="false" aria-controls="toolsMenu">⚙ Tools ▾</button>
     <div id="toolsMenu" role="menu">
       <button class="tmItem" type="button" data-tool="clouds"><span>☁ Cloud Layers</span><span class="tmTag"></span></button>
+      <button class="tmItem" type="button" data-tool="rings"><span>⭕ Sky Rings Course</span><span class="tmTag" id="tmRingTag">OFF</span></button>
+      <button class="tmItem" type="button" data-tool="smoke"><span>💨 Aerobatic Smoke</span><span class="tmTag" id="tmSmokeTag">OFF · ⇧K</span></button>
+      <button class="tmItem" type="button" data-tool="challenge"><span>🎯 Instant Challenges</span><span class="tmTag">FUN</span></button>
+      <div class="tmSep"></div>
       <button class="tmItem" type="button" data-tool="faults"><span>⚠ Inject Fault</span><span class="tmTag"></span></button>
       <button class="tmItem" type="button" data-tool="roulette"><span>🎰 Failure Roulette</span><span class="tmTag">R</span></button>
       <button class="tmItem" type="button" data-tool="antiice"><span>❄ Anti-Ice</span><span class="tmTag" id="tmAntiIceTag">OFF</span></button>
@@ -1964,7 +1682,20 @@ body.pfd-hidden #compass {
     <div class="sub">G <span id="gVal">1.0</span> · VS <span id="vsState">LVL</span></div>
   </div>
 
-  <div class="panelBox" id="tcas"><canvas id="tcasCanvas" width="170" height="170"></canvas></div>
+  <div class="panelBox" id="tcas">
+    <div id="tcasHdr">
+      <span id="tcasStatus">TCAS · MP</span>
+      <button id="tcasRngBtn" type="button" title="Cycle radar range">15 NM</button>
+    </div>
+    <canvas id="tcasCanvas" width="200" height="200"></canvas>
+    <div id="tcasTrackBar">
+      <span id="tcasTrackTxt">TAP BLIP TO TRACK</span>
+      <div id="tcasTrackBtns">
+        <button id="tcasVecBtn" type="button" title="Steer AP toward tracked pilot">HDG</button>
+        <button id="tcasClrBtn" type="button" title="Clear target lock">✕</button>
+      </div>
+    </div>
+  </div>
   <div class="panelBox" id="attitude"><canvas id="attitudeCanvas" width="220" height="220"></canvas></div>
   <div class="panelBox" id="compass"><canvas id="compassCanvas" width="680" height="104"></canvas></div>
   <div id="configPanel">
@@ -2044,49 +1775,30 @@ body.pfd-hidden #compass {
 </div>
 <div id="overlay">
   <div class="homeCard">
-    <header class="homeHero">
-      <div class="heroLeft">
-        <div class="heroKicker"><span class="heroLiveDot" aria-hidden="true"></span>Global Flight Deck · Online Dispatch</div>
-        <h1 class="heroTitle">SKYDECK <span>737 PRO</span></h1>
-        <p class="heroSub">Real-time 3D flight simulation over global satellite terrain, live weather radar, and shared multiplayer airspace.</p>
-        <div class="heroHighlights" aria-label="Simulator capabilities">
-          <span>Crash &amp; Gear Physics</span><span class="dot" aria-hidden="true">&middot;</span>
-          <span>Live Weather Radar</span><span class="dot" aria-hidden="true">&middot;</span>
-          <span>Global Multiplayer</span><span class="dot" aria-hidden="true">&middot;</span>
-          <span>FMS Flight Planning</span><span class="dot" aria-hidden="true">&middot;</span>
-          <span>3D Satellite Cities</span><span class="dot" aria-hidden="true">&middot;</span>
-          <span>ATC &amp; Replay</span>
-        </div>
+    <div class="homeHero">
+      <div class="heroTitle">SKYDECK <span>737 PRO</span></div>
+      <div class="heroSub">Real physics &middot; Live weather &middot; Crash dynamics &middot; AI traffic</div>
+      <div class="heroPills">
+        <span class="heroPill">Crash Physics</span>
+        <span class="heroPill">Live Weather</span>
+        <span class="heroPill">17 Faults</span>
+        <span class="heroPill">AI Traffic</span>
+        <span class="heroPill">Night Mode</span>
+        <span class="heroPill">ATC Chatter</span>
+        <span class="heroPill">Wing Icing</span>
+        <span class="heroPill">G-Meter</span>
+        <span class="heroPill">Replay</span>
       </div>
-
-      <div class="heroBrief" aria-label="Active flight brief">
-        <div class="heroBriefRow">
-          <span class="heroBriefLbl">Departure</span>
-          <span class="heroBriefVal" id="briefDep">Toronto Pearson (CYYZ)</span>
-        </div>
-        <div class="heroBriefRow">
-          <span class="heroBriefLbl">Condition</span>
-          <span class="heroBriefVal" id="briefCond">Midday · Clear skies</span>
-        </div>
-        <div class="heroBriefRow">
-          <span class="heroBriefLbl">Initial State</span>
-          <span class="heroBriefVal" id="briefStart">Cruise (airborne)</span>
-        </div>
-        <div class="heroQuickActions">
-          <button class="heroGhostBtn" type="button" data-home-panel="missions">Missions</button>
-          <button class="heroGhostBtn" type="button" data-home-panel="hangar">Hangar / Store</button>
-        </div>
-      </div>
-    </header>
+    </div>
 
     <div class="homeBody">
         <nav id="homeMenu" aria-label="Home menu">
-          <div class="homeMenuLabel">Preflight</div>
+          <div class="homeMenuLabel">Navigation</div>
           <button class="homeNavItem" type="button" data-home-jump="homeSetup" aria-current="page" aria-label="Flight setup">
-            <span class="navIcon" aria-hidden="true">✈</span><span>Flight Setup</span>
+            <span class="navIcon" aria-hidden="true">✈</span><span>Flight setup</span>
           </button>
           <button class="homeNavItem" type="button" data-home-jump="homeFlightPlan" aria-label="Flight plan">
-            <span class="navIcon" aria-hidden="true">🧭</span><span>Flight Plan</span>
+            <span class="navIcon" aria-hidden="true">🧭</span><span>Flight plan</span>
           </button>
           <button class="homeNavItem" type="button" data-home-jump="homeGraphics" aria-label="Graphics and environment">
             <span class="navIcon" aria-hidden="true">◈</span><span>Visuals</span>
@@ -2100,7 +1812,6 @@ body.pfd-hidden #compass {
           <button class="homeNavItem" type="button" data-home-jump="homeControls" aria-label="Controls and key bindings">
             <span class="navIcon" aria-hidden="true">⌨</span><span>Controls</span>
           </button>
-          <div class="homeNavSep" role="separator"></div>
           <button class="homeNavItem" type="button" data-home-panel="missions" aria-label="Missions and lessons">
             <span class="navIcon" aria-hidden="true">📋</span><span>Missions</span>
           </button>
@@ -2112,8 +1823,8 @@ body.pfd-hidden #compass {
         <div class="homeColHead">Flight Setup</div>
 
         <div class="field">
-          <label for="airportSearch">Departure Airport</label>
-          <input id="airportSearch" type="text" placeholder="Search airport name or ICAO (e.g. KJFK, EGLL, CYYZ)..." autocomplete="off">
+          <label>Departure Airport</label>
+          <input id="airportSearch" type="text" placeholder="🔍 Search airport or ICAO…" autocomplete="off" style="width:100%;box-sizing:border-box;background:#0d1f38;color:#acd;border:1px solid #1e4a7a;border-radius:6px;padding:5px 9px;font-size:12px;font-family:monospace;margin-bottom:4px;">
           <select id="locSelect" size="1">
             <optgroup label="🇨🇦 Canada — Ontario">
   <option value="43.6772,-79.6306,173,CYYZ">Toronto Pearson (CYYZ)</option>
@@ -2522,16 +2233,16 @@ body.pfd-hidden #compass {
               <input id="homeCrzAlt" type="number" min="1500" max="60000" step="500" value="18000">
             </div>
           </div>
-          <div class="fpActionsRow">
-            <button id="homeGenFpBtn" class="fpBtnPrimary" type="button">Generate Route</button>
-            <button id="homeClrFpBtn" class="fpBtnGhost" type="button">Clear</button>
-            <span id="homeFpSummary">Local flight · open FMS (J) anytime</span>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px">
+            <button id="homeGenFpBtn" type="button" style="background:#0e7490;color:#e0f2fe;border:1px solid #22d3ee;border-radius:6px;padding:6px 11px;font-size:11px;font-weight:700;cursor:pointer">Generate Route</button>
+            <button id="homeClrFpBtn" type="button" style="background:#111a2e;color:#94a3b8;border:1px solid #263652;border-radius:6px;padding:6px 10px;font-size:11px;font-weight:600;cursor:pointer">Clear</button>
+            <span id="homeFpSummary" style="font-size:11px;color:#a5f3fc;font-family:monospace">Local flight · open FMS (J) anytime</span>
           </div>
           <div id="homeFpChips" class="fpRouteChips"></div>
         </div>
 
-                <div class="homeColHead" id="homeGraphics">Graphics &amp; Environment</div>
-        <div class="field" style="margin-bottom:12px;">
+                <div class="homeColHead" id="homeGraphics">Graphics Quality</div>
+        <div class="field" style="margin-bottom:20px;">
           <label>Imagery Resolution</label>
           <select id="resSelect">
             <option value="low">Low (Fastest load, blurry)</option>
@@ -2620,35 +2331,38 @@ body.pfd-hidden #compass {
           </select>
         </div>
 
-        <div class="homeColHead" id="homeMultiplayer">Global Multiplayer Server</div>
+        <div class="homeColHead" id="homeMultiplayer">Global Multiplayer</div>
         <div class="setupSubCard">
           <div class="field">
-            <label for="mpHomeCallsign">Pilot Callsign</label>
+            <label>Pilot Callsign</label>
             <input id="mpHomeCallsign" type="text" maxlength="14" placeholder="SKY737" autocomplete="off">
           </div>
-          <div id="mpHomeStatus">● Global Server · Connecting…</div>
+          <div id="mpHomeStatus" style="font-size:11px;color:#38bdf8;font-family:monospace;margin-top:8px">● Global Multiplayer · Connecting…</div>
         </div>
 
         <div class="homeColHead">Turbulence</div>
         <div class="field">
-          <label for="turbSel">Intensity</label>
+          <label>Intensity</label>
           <select id="turbSel">
             <option value="0">Calm (none)</option>
             <option value="1" selected>Light chop</option>
             <option value="2">Moderate</option>
-            <option value="3">Severe</option>
+            <option value="3">Severe 🌩️</option>
           </select>
         </div>
 
         <div class="homeColHead">Challenges</div>
-        <div class="field" style="display:flex;flex-direction:column;gap:8px;align-items:stretch">
-          <button id="cwChallengeBtn" type="button" onclick="window._crosswindChallenge&&window._crosswindChallenge(this._cw=!this._cw);this.textContent=this._cw?'Crosswind Challenge: ON':'Crosswind Challenge';this.style.background=this._cw?'rgba(22,101,52,.7)':'rgba(15,23,42,.85)';this.style.borderColor=this._cw?'#22c55e':'rgba(56,189,248,.35)'">Crosswind Challenge</button>
-          <div class="cwSubText">28-kt crosswind. Graded by centreline deviation on touchdown.</div>
+        <div class="field" style="flex-direction:column;gap:8px;align-items:stretch">
+          <button id="cwChallengeBtn" onclick="window._crosswindChallenge&&window._crosswindChallenge(this._cw=!this._cw);this.textContent=this._cw?'🌬️ Challenge: ON ✓':'🌬️ Crosswind Challenge';this.style.background=this._cw?'#132808':'#0b1a2e'" style="background:#0b1a2e;color:#7cf;border:1px solid #1e4a7a;border-radius:7px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;width:100%;letter-spacing:.04em">🌬️ Crosswind Challenge</button>
+          <div style="font-size:11px;color:#445;line-height:1.4">28-kt crosswind. Graded by centreline deviation on touchdown.</div>
         </div>
 
-        <div class="homeColHead">Preflight Notes</div>
+        <div class="homeColHead">Notes</div>
         <div class="hint">
-          Open <b>⚙ Tools</b> in the top-left command bar during flight to inject faults, manage cloud layers, or download offline maps. Switch to <b>Chase</b> or <b>Wing</b> view to inspect engine fires and control surfaces, or <b>Cockpit</b> view for animated yokes, throttles, and rudder pedals.
+          Click <b>⚠ Inject Fault</b> in flight (bottom right) to trigger failures.
+          Sensor failures corrupt the matching HUD. Watch fire &amp; smoke from the
+          <b>Chase</b> or <b>Wing</b> camera. Land with gear up = belly scrape.
+          New cockpit view shows animated yokes, throttle levers &amp; rudder pedals.
         </div>
       </aside>
 
@@ -2668,8 +2382,8 @@ body.pfd-hidden #compass {
             <b>Shift+L</b><span>Cycle livery</span><b>T</b><span>Autothrottle</span><b>M</b><span>Mute audio</span>
           </div>
           <div style="display:flex;align-items:center;gap:10px;padding:0 0 14px;flex-wrap:wrap">
-            <button id="wii-sync-btn" type="button">Connect Wii Remote</button>
-            <span id="wii-status" style="font-size:11.5px;color:#94a3b8"></span>
+            <button id="wii-sync-btn" type="button" style="background:#0d1f38;color:#93c5fd;border:1px solid #1e4a7a;border-radius:6px;padding:6px 12px;font-size:11px;font-weight:700;cursor:pointer">Connect Wii Remote</button>
+            <span id="wii-status" style="font-size:11px;color:#94a3b8"></span>
           </div>
         </details>
       </div>
@@ -2686,46 +2400,13 @@ body.pfd-hidden #compass {
     button.addEventListener('click',()=>{
       const scroller=document.querySelector('.homeBody');
       const target=document.getElementById(button.dataset.homeJump);
-      if(!target)return;
-      const smooth=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
-      if(scroller&&scroller.scrollHeight>scroller.clientHeight+4){
-        const top=target.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop-10;
-        scroller.scrollTo({top,behavior:smooth});
-      }else{
-        target.scrollIntoView({behavior:smooth,block:'start'});
-      }
+      if(!scroller||!target)return;
+      const top=target.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop-10;
+      scroller.scrollTo({top,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
       document.querySelectorAll('.homeNavItem').forEach(item=>item.removeAttribute('aria-current'));
       button.setAttribute('aria-current','page');
     });
   });
-  (function(){
-    const loc=document.getElementById('locSelect');
-    const tod=document.getElementById('todSelect');
-    const wx=document.getElementById('wxSelect');
-    const st=document.getElementById('startSel');
-    const bDep=document.getElementById('briefDep');
-    const bCond=document.getElementById('briefCond');
-    const bStart=document.getElementById('briefStart');
-    function syncBrief(){
-      if(bDep&&loc){
-        const opt=loc.options[loc.selectedIndex];
-        bDep.textContent=opt?opt.textContent:'Custom Coordinates';
-      }
-      if(bCond&&tod&&wx){
-        const tOpt=tod.options[tod.selectedIndex];
-        const wOpt=wx.options[wx.selectedIndex];
-        bCond.textContent=(tOpt?tOpt.textContent:'Midday')+' · '+(wOpt?wOpt.textContent:'Clear');
-      }
-      if(bStart&&st){
-        const sOpt=st.options[st.selectedIndex];
-        bStart.textContent=sOpt?sOpt.textContent:'Cruise';
-      }
-    }
-    const search=document.getElementById('airportSearch');
-    [loc,tod,wx,st].forEach(el=>el&&el.addEventListener('change',syncBrief));
-    if(search)search.addEventListener('input',()=>setTimeout(syncBrief,0));
-    syncBrief();
-  })();
 </script>
 
 <div id="crashOverlay">
