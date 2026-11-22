@@ -929,19 +929,20 @@ M.dark=new BABYLON.PBRMaterial('darkM',scene);
 M.dark.albedoColor=new BABYLON.Color3(.04,.045,.055);
 M.dark.metallic=.55;M.dark.roughness=.45;
 M.cpGlass=new BABYLON.PBRMaterial('cpGlassM',scene);
-M.cpGlass.albedoColor=new BABYLON.Color3(.03,.075,.14);
-M.cpGlass.metallic=.52;M.cpGlass.roughness=.035;M.cpGlass.alpha=.94;
-M.cpGlass.environmentIntensity=1.65;
+M.cpGlass.albedoColor=new BABYLON.Color3(.012,.038,.075);
+M.cpGlass.metallic=.04;M.cpGlass.roughness=.02;M.cpGlass.alpha=.88;
+M.cpGlass.reflectivityColor=new BABYLON.Color3(.78,.90,1.0);
+M.cpGlass.environmentIntensity=.95;
 M.cpGlass.transparencyMode=BABYLON.PBRMaterial.PBRMATERIAL_ALPHABLEND;
 M.cpGlass.backFaceCulling=false;
-M.cpGlass.clearCoat.isEnabled=true;M.cpGlass.clearCoat.intensity=1.0;M.cpGlass.clearCoat.roughness=.02;
-M.cpGlass.clearCoat.isTintEnabled=true;M.cpGlass.clearCoat.tintColor=new BABYLON.Color3(.65,.86,1.0);
+M.cpGlass.clearCoat.isEnabled=true;M.cpGlass.clearCoat.intensity=1.0;M.cpGlass.clearCoat.roughness=.015;
+M.cpGlass.clearCoat.isTintEnabled=true;M.cpGlass.clearCoat.tintColor=new BABYLON.Color3(.58,.84,1.0);
 M.glass=new BABYLON.PBRMaterial('glassM',scene);
-M.glass.albedoColor=new BABYLON.Color3(.07,.12,.15);
-M.glass.metallic=.2;M.glass.roughness=.06;M.glass.alpha=.05;M.glass.environmentIntensity=.1;
+M.glass.albedoColor=new BABYLON.Color3(.04,.11,.14);
+M.glass.metallic=0;M.glass.roughness=.025;M.glass.alpha=.07;M.glass.environmentIntensity=.25;
 M.glass.transparencyMode=BABYLON.PBRMaterial.PBRMATERIAL_ALPHABLEND;
-M.glass.backFaceCulling=false;
-M.glass.clearCoat.isEnabled=true;M.glass.clearCoat.intensity=1;M.glass.clearCoat.roughness=.03;
+M.glass.disableDepthWrite=true;M.glass.backFaceCulling=false;
+M.glass.clearCoat.isEnabled=true;M.glass.clearCoat.intensity=.65;M.glass.clearCoat.roughness=.02;
 M.metal=new BABYLON.PBRMaterial('metalM',scene);
 M.metal.albedoColor=new BABYLON.Color3(.78,.80,.84);
 M.metal.metallic=.96;M.metal.roughness=.18;
@@ -1040,32 +1041,49 @@ const fuselage=tubeSmooth('fuselage',[
   {z:-18.2,r:.08,w:1,h:1.7,yo:.5,flat:.1}
 ],M.body);
 
-// Sculpted 6-pane wraparound Boeing 737 cockpit windshield + mullions + brow + radome band
+// Sculpted 6-pane wraparound Boeing 737 cockpit windshield + flush mullions + radome band
 const cpGlass=new BABYLON.TransformNode('cpGlassGrp',scene);
 cpGlass.parent=exteriorRoot;
 {
-  const panes=[
-    {x:0,y:.64,z:16.72,w:.42,h:.04,d:.56,rx:.52,ry:0,rz:0},
-    {x:-.44,y:.58,z:16.54,w:.46,h:.04,d:.58,rx:.48,ry:-.36,rz:.44},
-    {x:.44,y:.58,z:16.54,w:.46,h:.04,d:.58,rx:.48,ry:.36,rz:-.44},
-    {x:-.80,y:.44,z:16.16,w:.44,h:.04,d:.52,rx:.32,ry:-.78,rz:.86},
-    {x:.80,y:.44,z:16.16,w:.44,h:.04,d:.52,rx:.32,ry:.78,rz:-.86},
-    {x:0,y:.82,z:16.38,w:.95,h:.08,d:.44,rx:.25,ry:0,rz:0,mat:M.body}
+  const fus737St=[
+    {z:18.0,r:.15,w:1,h:1.0,yo:.02},{z:17.0,r:.75,w:1,h:1.05,yo:-.02},
+    {z:16.0,r:1.15,w:1,h:1.08,yo:-.05},{z:14.5,r:1.60,w:1,h:1.10,yo:-.10}
   ];
-  panes.forEach((p,i)=>{
-    const m=BABYLON.MeshBuilder.CreateBox('cpGlass_'+i,{width:p.w,height:p.h,depth:p.d},scene);
-    m.material=p.mat||M.cpGlass;m.position.set(p.x,p.y,p.z);m.rotation.set(p.rx,p.ry,p.rz);
+  const sampleFus=(z)=>{
+    for(let i=0;i<fus737St.length-1;i++){
+      const a=fus737St[i],b=fus737St[i+1];
+      if(z<=a.z&&z>=b.z){const t=(a.z-z)/(a.z-b.z);return{r:a.r+(b.r-a.r)*t,h:a.h+(b.h-a.h)*t,yo:a.yo+(b.yo-a.yo)*t};}
+    }
+    return fus737St[1];
+  };
+  const surfPt=(z,phi,off=0)=>{
+    const f=sampleFus(z),rx=f.r+off,ry=f.r*f.h+off;
+    return new BABYLON.Vector3(Math.sin(phi)*rx,f.yo+Math.cos(phi)*ry,z);
+  };
+  const paneSpecs=[
+    {phi:-.24,z:16.46,w:.42,d:.56},{phi:.24,z:16.46,w:.42,d:.56},
+    {phi:-.72,z:16.22,w:.42,d:.54},{phi:.72,z:16.22,w:.42,d:.54},
+    {phi:-1.14,z:15.86,w:.38,d:.50},{phi:1.14,z:15.86,w:.38,d:.50}
+  ];
+  paneSpecs.forEach((p,i)=>{
+    const pF=surfPt(p.z+p.d*.42,p.phi,.028),pB=surfPt(p.z-p.d*.42,p.phi,.028);
+    const mid=pF.add(pB).scale(.5);
+    const dz=pF.z-pB.z,dy=pB.y-pF.y,dx=pB.x-pF.x;
+    const pitch=Math.atan2(dy,Math.hypot(dz,dx));
+    const yaw=Math.atan2(dx,dz);
+    const frame=BABYLON.MeshBuilder.CreateBox('cpGlass_fr'+i,{width:p.w+.055,height:.045,depth:p.d+.055},scene);
+    frame.material=M.dark;frame.position.copyFrom(mid);frame.rotation.set(pitch,yaw,-p.phi*.85);
+    frame.parent=exteriorRoot;frame.isPickable=false;
+    const m=BABYLON.MeshBuilder.CreateBox('cpGlass_'+i,{width:p.w,height:.055,depth:p.d},scene);
+    m.material=M.cpGlass;m.position.copyFrom(mid);m.rotation.set(pitch,yaw,-p.phi*.85);
     m.parent=exteriorRoot;m.isPickable=false;
   });
-  for(const [i,x,y,z,rx,ry,rz] of [
-    [0,0,.66,16.75,.52,0,0],
-    [1,-.23,.62,16.65,.50,-.18,.22],
-    [2,.23,.62,16.65,.50,.18,-.22],
-    [3,-.64,.52,16.36,.40,-.58,.66],
-    [4,.64,.52,16.36,.40,.58,-.66]
-  ]){
-    const mul=BABYLON.MeshBuilder.CreateBox('cpGlass_mul'+i,{width:.05,height:.055,depth:.60},scene);
-    mul.material=M.metal;mul.position.set(x,y,z);mul.rotation.set(rx,ry,rz);mul.parent=exteriorRoot;mul.isPickable=false;
+  for(const [i,phi,z] of [[0,0,16.48],[1,-.48,16.36],[2,.48,16.36],[3,-.94,16.06],[4,.94,16.06]]){
+    const pF=surfPt(z+.26,phi,.038),pB=surfPt(z-.26,phi,.038),mid=pF.add(pB).scale(.5);
+    const mul=BABYLON.MeshBuilder.CreateBox('cpGlass_mul'+i,{width:.055,height:.06,depth:.58},scene);
+    mul.material=M.metal;mul.position.copyFrom(mid);
+    mul.rotation.set(Math.atan2(pB.y-pF.y,Math.hypot(pF.z-pB.z,pB.x-pF.x)),Math.atan2(pB.x-pF.x,pF.z-pB.z),-phi*.85);
+    mul.parent=exteriorRoot;mul.isPickable=false;
   }
   const radBand=BABYLON.MeshBuilder.CreateTorus('fuselage_radBand',{diameter:1.58,thickness:.035,tessellation:28},scene);
   radBand.rotation.x=Math.PI/2;radBand.position.set(0,-.02,16.95);radBand.material=M.dark;radBand.parent=exteriorRoot;radBand.isPickable=false;
@@ -1668,52 +1686,49 @@ intBox('wsr',.06,.95,.15,1.5,.55,15.7,-.15,frameMat);
 intBox('wsc_l',.04,.85,.13,-.55,.55,15.72,-.15,frameMat);
 intBox('wsc_r',.04,.85,.13,.55,.55,15.72,-.15,frameMat);
 intBox('swf',3.2,.08,.15,0,.95,15.4,-.35,frameMat);
-/* Better windshield glass – tinted, slightly reflective, visible */
+/* Clear aviation windshield glass – crisp, subtle tint & Fresnel sheen, never opaque grey */
 M.windshieldGlass=new BABYLON.PBRMaterial('wsGlassM',scene);
-M.windshieldGlass.albedoColor=new BABYLON.Color3(.04,.1,.1);
-M.windshieldGlass.metallic=.0;M.windshieldGlass.roughness=.02;
-M.windshieldGlass.alpha=.085;
+M.windshieldGlass.albedoColor=new BABYLON.Color3(.04,.11,.14);
+M.windshieldGlass.metallic=.0;M.windshieldGlass.roughness=.025;
+M.windshieldGlass.alpha=.065;
 M.windshieldGlass.transparencyMode=BABYLON.PBRMaterial.PBRMATERIAL_ALPHABLEND;
+M.windshieldGlass.disableDepthWrite=true;
 M.windshieldGlass.backFaceCulling=false;
-M.windshieldGlass.clearCoat.isEnabled=true;M.windshieldGlass.clearCoat.intensity=1;M.windshieldGlass.clearCoat.roughness=.015;
-M.windshieldGlass.environmentIntensity=.42;
+M.windshieldGlass.clearCoat.isEnabled=true;M.windshieldGlass.clearCoat.intensity=.65;M.windshieldGlass.clearCoat.roughness=.02;
+M.windshieldGlass.environmentIntensity=.22;
 M.sideGlass=new BABYLON.PBRMaterial('sgM',scene);
-M.sideGlass.albedoColor=new BABYLON.Color3(.03,.08,.08);
-M.sideGlass.metallic=0;M.sideGlass.roughness=.03;M.sideGlass.alpha=.13;
+M.sideGlass.albedoColor=new BABYLON.Color3(.04,.10,.13);
+M.sideGlass.metallic=0;M.sideGlass.roughness=.03;M.sideGlass.alpha=.085;
 M.sideGlass.transparencyMode=BABYLON.PBRMaterial.PBRMATERIAL_ALPHABLEND;
-M.sideGlass.backFaceCulling=false;M.sideGlass.environmentIntensity=.3;
-M.sideGlass.clearCoat.isEnabled=true;M.sideGlass.clearCoat.intensity=1;M.sideGlass.clearCoat.roughness=.02;
+M.sideGlass.disableDepthWrite=true;
+M.sideGlass.backFaceCulling=false;M.sideGlass.environmentIntensity=.22;
+M.sideGlass.clearCoat.isEnabled=true;M.sideGlass.clearCoat.intensity=.65;M.sideGlass.clearCoat.roughness=.02;
 function glassPane(name,w,h,x,y,z,rx,ry,mat){
   const p=BABYLON.MeshBuilder.CreatePlane(name,{width:w,height:h,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
   p.position.set(x,y,z);p.rotation.x=rx;if(ry)p.rotation.y=ry;
   p.material=mat||M.windshieldGlass;p.parent=interiorRoot;p.isPickable=false;p.isVisible=true;
   return p;
 }
-/* 4 main windshield panes */
-glassPane('gl1',.54,.82,-.75,.56,15.70,-.15,0);
-glassPane('gl2',.54,.82,-.20,.56,15.70,-.15,0);
-glassPane('gl3',.54,.82,.20,.56,15.70,-.15,0);
-glassPane('gl4',.54,.82,.75,.56,15.70,-.15,0);
+/* Front 2 wide windshields + left/right #2 & #3 side cockpit panes aligned with hpP-2..hpP2 */
+glassPane('gl1',.84,.86,-.49,.56,15.61,0,0);
+glassPane('gl2',.84,.86,.49,.56,15.61,0,0);
+glassPane('gl3',1.68,.80,-1.57,.56,14.85,0,-2*Math.PI/7,M.sideGlass);
+glassPane('gl4',1.68,.80,1.57,.56,14.85,0,2*Math.PI/7,M.sideGlass);
 
-/* Side quarter-windows */
-glassPane('gsl',.38,.58,-1.52,.52,15.18,-.10,-Math.PI/2.2,M.sideGlass);
-glassPane('gsr',.38,.58,1.52,.52,15.18,-.10,Math.PI/2.2,M.sideGlass);
-/* Window frame depth strips – give the windshield frames visible thickness */
+/* Side aft #3 quarter-windows */
+glassPane('gsl',1.40,.72,-1.96,.54,13.16,0,-4*Math.PI/7,M.sideGlass);
+glassPane('gsr',1.40,.72,1.96,.54,13.16,0,4*Math.PI/7,M.sideGlass);
+/* Window frame depth strips – hug the exact front windshield edges (never blocking view) */
 (function(){
   const fm=M.bezel;
-  // top frame bar above all 4 panes
-  intBox('wsFrameTop',2.42,.06,.06,0,.97,15.67,-.15,fm);
-  // bottom frame bar
-  intBox('wsFrameBot',2.42,.06,.06,0,.12,15.72,-.15,fm);
-  // center divider post
-  intBox('wsFrameMid',.06,.85,.06,0,.54,15.70,-.15,fm);
-  // outer left/right posts
-  intBox('wsFrameL',.06,.85,.06,-.75,.54,15.70,-.15,fm);
-  intBox('wsFrameR',.06,.85,.06,.75,.54,15.70,-.15,fm);
-  // glareshield top lip – gives cockpit that Boeing visor look
-  intBox('wsVisorL',.04,.025,.34,-1.05,.99,15.54,-.3,fm);
-  intBox('wsVisorR',.04,.025,.34,1.05,.99,15.54,-.3,fm);
-  intBox('wsVisorC',2.0,.025,.34,0,.99,15.54,-.3,fm);
+  intBox('wsFrameTop',1.94,.06,.06,0,.99,15.58,0,fm);
+  intBox('wsFrameBot',1.94,.06,.06,0,.13,15.58,0,fm);
+  intBox('wsFrameMid',.07,.88,.06,0,.56,15.58,0,fm);
+  intBox('wsFrameL',.07,.88,.06,-.94,.56,15.58,0,fm);
+  intBox('wsFrameR',.07,.88,.06,.94,.56,15.58,0,fm);
+  intBox('wsVisorL',.04,.025,.34,-1.05,.99,15.48,-.28,fm);
+  intBox('wsVisorR',.04,.025,.34,1.05,.99,15.48,-.28,fm);
+  intBox('wsVisorC',1.92,.025,.34,0,.99,15.48,-.28,fm);
 })();
 
 const panelW=1.55,panelH=.45;
@@ -3070,9 +3085,10 @@ for(const s of [-1,1]){
     c.fillStyle='rgba(0,0,0,.18)';for(let k=0;k<18;k++)c.fillRect(0,k*30+8,W,2);
     c.fillStyle='rgba(255,255,255,.06)';for(let k=0;k<18;k++)c.fillRect(0,k*30+10,W,1);
     const ai=Math.abs(i);let polys;
-    if(ai===0)polys=[[[.03,.70],[.07,.09],[.47,.07],[.47,.70]],[[.53,.70],[.53,.07],[.93,.09],[.97,.70]]];
-    else if(ai===1)polys=[[[.05,.63],[.17,.19],[.93,.19],[.93,.63]]];
-    else polys=[[[.18,.6],[.32,.28],[.82,.28],[.82,.6]]];
+    // Right-side-up Y (invertY=true): y_world = 1.40 - 2.3*v -> v=0.18 is y=+0.986, v=0.55 is y=+0.135
+    if(ai===0)polys=[[[.035,.55],[.055,.18],[.465,.18],[.465,.55]],[[.535,.55],[.535,.18],[.945,.18],[.965,.55]]];
+    else if(ai===1)polys=[[[.04,.54],[.08,.19],[.92,.19],[.95,.54]]];
+    else polys=[[[.10,.53],[.18,.22],[.82,.22],[.86,.53]]];
     const mir=i<0;
     const pts=P=>P.map(([u,v])=>[(mir?1-u:u)*W,v*H]);
     c.globalCompositeOperation='destination-out';
@@ -3081,12 +3097,15 @@ for(const s of [-1,1]){
     for(const P of polys){const q=pts(P);c.beginPath();c.moveTo(q[0][0],q[0][1]);for(let k=1;k<q.length;k++)c.lineTo(q[k][0],q[k][1]);c.closePath();c.stroke();}
     c.strokeStyle='#636e7a';c.lineWidth=2;
     for(const P of polys){const q=pts(P);c.beginPath();c.moveTo(q[0][0],q[0][1]);for(let k=1;k<q.length;k++)c.lineTo(q[k][0],q[k][1]);c.closePath();c.stroke();}
-    tx.hasAlpha=true;tx.update(false);
+    tx.hasAlpha=true;tx.update(true);
     const mt=new BABYLON.StandardMaterial('hpM'+i,scene);
     mt.diffuseTexture=tx;mt.emissiveTexture=tx;
     mt.diffuseColor=new BABYLON.Color3(.82,.84,.86);
-    mt.emissiveColor=new BABYLON.Color3(.32,.34,.37);
-    mt.useAlphaFromDiffuseTexture=true;mt.disableLighting=false;mt.backFaceCulling=false;mt.specularColor=new BABYLON.Color3(.08,.08,.10);
+    mt.emissiveColor=new BABYLON.Color3(.18,.20,.22);
+    mt.useAlphaFromDiffuseTexture=true;
+    mt.transparencyMode=BABYLON.Material.MATERIAL_ALPHATEST;
+    mt.alphaCutOff=0.45;
+    mt.disableLighting=false;mt.backFaceCulling=false;mt.specularColor=new BABYLON.Color3(.08,.08,.10);
     const pl=BABYLON.MeshBuilder.CreatePlane('hpP'+i,{width:len,height:2.3,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
     pl.parent=g;pl.rotation.y=Math.PI/2;pl.position.y=.25;pl.material=mt;pl.isPickable=false;
   }
@@ -3114,7 +3133,7 @@ for(const s of [-1,1]){
 })();
 interiorRoot.getChildMeshes().forEach(m=>{
   sun.excludedMeshes.push(m);
-  if(m.material&&m.material.environmentIntensity!==undefined&&m.material!==M.glass)m.material.environmentIntensity=.85;
+  if(m.material&&m.material.environmentIntensity!==undefined&&m.material!==M.glass&&m.material!==M.windshieldGlass&&m.material!==M.sideGlass)m.material.environmentIntensity=.85;
 });
 interiorRoot.setEnabled(false);
 
@@ -8620,7 +8639,7 @@ const atc=(function(){
     manualCenter:false,monitorAll:false,controllers:[]
   };
   const box=document.createElement('div');box.id='atc';
-  box.innerHTML='<div class="fh"><span>ATC · CLEARANCES</span><span><button id="atcAttBtn" title="Cabin Attendant Chime">🔔</button> <button id="atcV" title="Mute/Unmute ATC Voice">🔊</button> <button id="atcX">✕</button></span></div><div class="atcCenterBar"><select id="atcCtrSel" title="Select ATC Center frequency"><option value="AUTO">AUTO · Matched Center</option></select><label class="atcMonLbl" title="Listen to all ATC Centers worldwide"><input id="atcMonAll" type="checkbox">All</label><span id="atcOnlineTag" class="empty">SIM ATC</span><a id="atcOpenPage" href="/atc.html" target="_blank" rel="noopener">📡 ATC Page ↗</a></div><div id="atcFq" style="font:700 10.5px monospace;color:#7dd3fc;margin:-2px 0 6px;letter-spacing:.5px"></div><div id="atcLog"></div><div class="bt" id="atcB"></div>';
+  box.innerHTML='<div class="fh"><span>ATC · CLEARANCES</span><span><button id="atcAttBtn" title="Cabin Attendant Chime">🔔</button> <button id="atcV" title="Mute/Unmute ATC Voice">🔊</button> <button id="atcX">✕</button></span></div><div class="atcCenterBar"><select id="atcCtrSel" title="Select ATC Center frequency"><option value="AUTO">AUTO · Matched Center</option></select><label class="atcMonLbl" title="Listen to all ATC Centers worldwide"><input id="atcMonAll" type="checkbox">All</label><span id="atcOnlineTag" class="empty">SIM ATC</span><a id="atcOpenPage" href="atc.html" target="_blank" rel="noopener">📡 ATC Page ↗</a></div><div id="atcFq" style="font:700 10.5px monospace;color:#7dd3fc;margin:-2px 0 6px;letter-spacing:.5px"></div><div id="atcLog"></div><div class="bt" id="atcB"></div>';
   document.body.appendChild(box);
   const ab=document.createElement('button');ab.id='atcBtn';ab.type='button';ab.textContent='📻 ATC';ab.title='ATC Clearances (K)';
   const _hbA=document.getElementById('hudBar'),_twA=document.getElementById('toolsWrap');
@@ -8694,7 +8713,7 @@ const atc=(function(){
     return st.monitorAll||up==='GLOBAL'||up===st.centerId;
   };
   const updateCenterUi=()=>{
-    if(openPageLink)openPageLink.href='/atc.html?center='+encodeURIComponent(st.centerId||'GLOBAL');
+    if(openPageLink)openPageLink.href='atc.html?center='+encodeURIComponent(st.centerId||'GLOBAL');
     if(ctrSel)ctrSel.value=st.manualCenter?st.centerId:'AUTO';
   };
   const say=(who,txt)=>{const d=document.createElement('div');d.className=who==='p'?'p':'a';d.textContent=(who==='p'?'▶ '+st.cs+': ':'◀ ')+txt;log.appendChild(d);log.scrollTop=log.scrollHeight;
@@ -8889,12 +8908,14 @@ const AVIATION_AUDIO_CONFIG={
     approachingMinimums:'APRMIN.wav',
     v1:'airbus-v1-callout.mp3',
     cabinChime:'ATTEND.wav',
+    overspeed:'overspeed_EvIZEeK.mp3',
     masterWarning:'pmdg_777_masterwarning.mp3',
     masterCaution:'master_caution.mp3'
   },
   profiles:{
     boeing:{
       alerts:{
+        overspeed:'overspeed_EvIZEeK.mp3',
         masterWarning:'pmdg_777_masterwarning.mp3',
         masterWarningLoop:'pmdg_777_masterwarning.mp3',
         masterCaution:'master_caution.mp3',
@@ -8908,6 +8929,7 @@ const AVIATION_AUDIO_CONFIG={
     },
     md:{
       alerts:{
+        overspeed:'OVRSPD.mp3',
         windshear:'WINSHR.wav',
         apdisc:'APDIS2.wav',
         masterWarning:'pmdg_777_masterwarning.mp3',
@@ -8921,6 +8943,7 @@ const AVIATION_AUDIO_CONFIG={
     },
     airbus:{
       alerts:{
+        overspeed:'overspeed_EvIZEeK.mp3',
         clearOfConflict:'airbus-clear-of-conflict-warning.mp3',
         tooLowGear:'airbus-too-low-gear-alarm-sound-high-quality.mp3',
         tooLowFlaps:'airbus-too-low-flaps-alarm-sound-high-quality.mp3',
@@ -9123,7 +9146,7 @@ const SFX_MAP=[
   [/terrain pull/,'TERPUL.wav'],[/too low terrain/,'LOWTRN.wav'],[/terrain/,'TERAIN.wav'],
   [/sink rate/,'SNKRAT.wav'],[/pull up/,'PULLUP.wav'],[/too low gear/,'LOWGEA.wav','gear'],
   [/too low flaps/,'LOWFLP.wav','flaps'],[/bank angle/,'BNKANG.wav'],[/don't sink/,'DONSNK.wav'],
-  [/overspeed/,'OVRSPD.mp3'],[/windshear ahead/,'windshear-ahead','wsahead'],
+  [/overspeed/,'overspeed_EvIZEeK.mp3','overspeed'],[/windshear ahead/,'windshear-ahead','wsahead'],
   [/windshear|wind shear/,'boeing_737_windshear.mp3','windshear'],
   [/altitude alert/,'ALTAL1.wav'],[/altitude deviation/,'ALTAL2.wav'],
   [/altitude entering|altitude capture/,'ALTENT.wav'],
@@ -9202,6 +9225,7 @@ const speak=(t,rate,opts)=>{
       else{masterWarn(true);_ttsFallback(t,rate,2);return;}
     }
     else if(kind==='coc'){AVIATION_ALERT_AUDIO.playOnce('clearOfConflict',null,10);return;}
+    else if(kind==='overspeed'){file=profileAudioConfig().alerts.overspeed||f;pri=2;}
     else if(kind==='wsahead'||kind==='windshear'){file=profileAudioConfig().alerts.windshear||f;pri=0;}
     else if(kind==='apdisc'){
       file=MD_SET.has(window._activeModelId)?'APDIS2.wav':BOEING_747_SET.has(window._activeModelId)?'APDISC.wav':BOEING_SET.has(window._activeModelId)?'boeing-ap-disconnect.mp3':f;
@@ -9550,7 +9574,9 @@ const MINS={on:true,dh:200,last:9999,appr:false,hit:false,bank:0,ter:0,os:0,apPr
       bankActive=bk>40;}
     if(bankActive){if(AVIATION_ALERT_AUDIO.setCondition('gpws-bank-angle','bankAngle',7,3500))showMsg('⚠ BANK ANGLE',1200);}
     else AVIATION_ALERT_AUDIO.resolve('gpws-bank-angle');
-    if(air&&kts>345){if(now-MINS.os>3.5){MINS.os=now;showMsg('⚠ OVERSPEED',1500);speak('overspeed');}}else if(kts<335)MINS.os=0;
+    if(air&&(kts>345||faults.has('OVERSPEED'))){
+      if(AVIATION_ALERT_AUDIO.setCondition('gpws-overspeed','overspeed',2,3200))showMsg('⚠ OVERSPEED',1500);
+    }else AVIATION_ALERT_AUDIO.resolve('gpws-overspeed');
     const inWxrCell=window._wxrInside;
     const wxStormShear=air&&agl>20&&agl<2200&&(currentWeather.turb>=1.4||(inWxrCell&&inWxrCell.lvl>=3));
     const reactiveShear=air&&(window._reactiveWindshearUntil||0)>performance.now();
@@ -10708,13 +10734,23 @@ NJ.forEach(p=>{if(p.analog)ANALOG_SET.add(p.id);if(p.brand==='airbus')AIRBUS_SET
     MAT.cyan  = mk('cyan', [.10,.60,.76],.20,.26,undefined,true);
     MAT.metal = mk('metal',[.82,.84,.88],.96,.12);
     MAT.glass = new BABYLON.PBRMaterial('ac_glass',scene);
-    MAT.glass.albedoColor=new BABYLON.Color3(.03,.075,.145);
-    MAT.glass.metallic=.55;MAT.glass.roughness=.025;MAT.glass.alpha=.90;
-    MAT.glass.environmentIntensity=1.75;
+    MAT.glass.albedoColor=new BABYLON.Color3(.012,.038,.075);
+    MAT.glass.metallic=.04;MAT.glass.roughness=.02;MAT.glass.alpha=.88;
+    MAT.glass.reflectivityColor=new BABYLON.Color3(.78,.90,1.0);
+    MAT.glass.environmentIntensity=.95;
     MAT.glass.transparencyMode=BABYLON.PBRMaterial.PBRMATERIAL_ALPHABLEND;
     MAT.glass.backFaceCulling=false;
     MAT.glass.clearCoat.isEnabled=true;MAT.glass.clearCoat.intensity=1.0;MAT.glass.clearCoat.roughness=.015;
-    MAT.glass.clearCoat.isTintEnabled=true;MAT.glass.clearCoat.tintColor=new BABYLON.Color3(.65,.88,1.0);
+    MAT.glass.clearCoat.isTintEnabled=true;MAT.glass.clearCoat.tintColor=new BABYLON.Color3(.58,.84,1.0);
+    MAT.canopyGlass = new BABYLON.PBRMaterial('ac_canopyGlass',scene);
+    MAT.canopyGlass.albedoColor=new BABYLON.Color3(.03,.10,.14);
+    MAT.canopyGlass.metallic=0;MAT.canopyGlass.roughness=.02;MAT.canopyGlass.alpha=.36;
+    MAT.canopyGlass.reflectivityColor=new BABYLON.Color3(.75,.90,1.0);
+    MAT.canopyGlass.environmentIntensity=.65;
+    MAT.canopyGlass.transparencyMode=BABYLON.PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    MAT.canopyGlass.disableDepthWrite=true;
+    MAT.canopyGlass.backFaceCulling=false;
+    MAT.canopyGlass.clearCoat.isEnabled=true;MAT.canopyGlass.clearCoat.intensity=.9;MAT.canopyGlass.clearCoat.roughness=.015;
     MAT.gear  = mk('gear', [.20,.21,.24],.78,.24);
   }
 
@@ -10741,25 +10777,30 @@ NJ.forEach(p=>{if(p.analog)ANALOG_SET.add(p.id);if(p.brand==='airbus')AIRBUS_SET
 
   function addContouredWindshield(g,id,fusSt,zFront,scaleK,matGlass,matFrame){
     g._hasContouredWS=true;
-    const f=surfHW(fusSt,zFront,0)||{r:1.4,w:1,h:1,yo:0};
-    const rw=f.r*(f.w||1),rh=f.r*(f.h||1),k=scaleK||Math.max(0.55,rw*0.7);
+    const f0=surfHW(fusSt,zFront,0)||{r:1.4,w:1,h:1,yo:0};
+    const k=scaleK||Math.max(0.55,f0.r*(f0.w||1)*0.7);
+    const dz=0.28*k,off=0.032*k;
+    const pt=(z,phi,o)=>{
+      const s=surfHW(fusSt,z,0)||f0;
+      return new BABYLON.Vector3(Math.sin(phi)*(s.r*(s.w||1)+o),s.yo+Math.cos(phi)*(s.r*(s.h||1)+o),z);
+    };
     const angles=[-0.88,-0.31,0.31,0.88];
     angles.forEach((phi,idx)=>{
+      const zP=zFront-(Math.abs(phi)>0.5?0.18*k:0);
+      const pF=pt(zP+dz,phi,off),pB=pt(zP-dz,phi,off),mid=pF.add(pB).scale(0.5);
+      const pitch=Math.atan2(pB.y-pF.y,Math.hypot(pF.z-pB.z,pB.x-pF.x));
+      const yaw=Math.atan2(pB.x-pF.x,pF.z-pB.z);
       const pW=(idx===1||idx===2)?0.48*k:0.44*k;
-      const pane=box(g,id+'_wsP'+idx,pW,0.04,0.62*k,matGlass,[
-        Math.sin(phi)*(rw+0.015),
-        f.yo+Math.cos(phi)*(rh+0.015),
-        zFront
-      ],[0.38,-phi*0.45,-phi]);
+      const pane=box(g,id+'_wsP'+idx,pW,0.045*Math.max(0.8,k),0.60*k,matGlass,[mid.x,mid.y,mid.z],[pitch,yaw,-phi*0.85]);
       pane.isPickable=false;
     });
     // Center + corner cockpit frame mullions
     [-0.60,0,0.60].forEach((phi,idx)=>{
-      box(g,id+'_pilM'+idx,0.05*k,0.06*k,0.66*k,matFrame||MAT.dark,[
-        Math.sin(phi)*(rw+0.02),
-        f.yo+Math.cos(phi)*(rh+0.02),
-        zFront
-      ],[0.38,-phi*0.45,-phi]);
+      const zM=zFront-(Math.abs(phi)>0.4?0.10*k:0);
+      const pF=pt(zM+dz,phi,off+0.01*k),pB=pt(zM-dz,phi,off+0.01*k),mid=pF.add(pB).scale(0.5);
+      const pitch=Math.atan2(pB.y-pF.y,Math.hypot(pF.z-pB.z,pB.x-pF.x));
+      const yaw=Math.atan2(pB.x-pF.x,pF.z-pB.z);
+      box(g,id+'_pilM'+idx,0.055*k,0.06*k,0.64*k,matFrame||MAT.dark,[mid.x,mid.y,mid.z],[pitch,yaw,-phi*0.85]);
     });
   }
 
@@ -10846,16 +10887,16 @@ NJ.forEach(p=>{if(p.analog)ANALOG_SET.add(p.id);if(p.brand==='airbus')AIRBUS_SET
     cyl(g,'c172_spinFlange',0.35,0.37,0.05,MAT.gear,[0,-0.09,3.98],[Math.PI/2,0,0]);
     // Cabin roof bridge under high wing + contoured 3-pane flush wraparound windshield + side windows + sculpted Omni-Vision rear window
     box(g,'c172_roof',1.08,0.14,2.10,MAT.white,[0,0.82,0.34]);
-    box(g,'c172_ws0',0.58,0.68,0.05,MAT.glass,[0,0.56,1.84],[-0.72,0,0]);
+    box(g,'c172_ws0',0.58,0.68,0.05,MAT.canopyGlass,[0,0.56,1.84],[-0.72,0,0]);
     for(const sd of [-1,1]){
-      box(g,'c172_ws'+(sd>0?'1':'2'),0.32,0.68,0.05,MAT.glass,[sd*0.36,0.53,1.76],[-0.68,sd*0.38,-sd*0.18]);
+      box(g,'c172_ws'+(sd>0?'1':'2'),0.32,0.68,0.05,MAT.canopyGlass,[sd*0.36,0.53,1.76],[-0.68,sd*0.38,-sd*0.18]);
       box(g,'c172_wsMul'+(sd>0?'R':'L'),0.04,0.69,0.06,MAT.dark,[sd*0.27,0.55,1.81],[-0.70,sd*0.20,-sd*0.09]);
-      box(g,'c172_sw'+(sd>0?'R':'L'),0.05,0.42,1.45,MAT.glass,[sd*0.56,0.44,0.38]);
+      box(g,'c172_sw'+(sd>0?'R':'L'),0.05,0.42,1.45,MAT.canopyGlass,[sd*0.56,0.44,0.38]);
       box(g,'c172_pilA'+(sd>0?'R':'L'),0.05,0.72,0.06,MAT.dark,[sd*0.48,0.51,1.74],[-0.66,0,sd*0.10]);
       box(g,'c172_pilB'+(sd>0?'R':'L'),0.05,0.48,0.07,MAT.dark,[sd*0.57,0.46,-0.15]);
     }
-    box(g,'c172_rearWin0',0.52,0.42,0.05,MAT.glass,[0,0.56,-0.92],[0.72,0,0]);
-    for(const sd of [-1,1])box(g,'c172_rearWin'+(sd>0?'1':'2'),0.26,0.40,0.05,MAT.glass,[sd*0.31,0.52,-0.88],[0.68,-sd*0.35,sd*0.16]);
+    box(g,'c172_rearWin0',0.52,0.42,0.05,MAT.canopyGlass,[0,0.56,-0.92],[0.72,0,0]);
+    for(const sd of [-1,1])box(g,'c172_rearWin'+(sd>0?'1':'2'),0.26,0.40,0.05,MAT.canopyGlass,[sd*0.31,0.52,-0.88],[0.68,-sd*0.35,sd*0.16]);
     // 3. High straight-tapered wings with dihedral, wingtip fairings, flap actuator fairings & diagonal lift struts
     const wStations = [
       {s: 0.45, c: 1.55, t: .13, zLE: 1.35, y: 0.84},
@@ -10977,13 +11018,13 @@ NJ.forEach(p=>{if(p.analog)ANALOG_SET.add(p.id);if(p.brand==='airbus')AIRBUS_SET
     }
     g._prop=prop;g._propReady=true;g._spin=[prop];
     // Contoured 3-pane raked Cirrus bubble canopy + rear fairing + sharkfin antenna
-    box(g,'cirrus_ws0',0.58,0.52,0.05,MAT.glass,[0,0.41,1.48],[-0.76,0,0]);
+    box(g,'cirrus_ws0',0.58,0.52,0.05,MAT.canopyGlass,[0,0.41,1.48],[-0.76,0,0]);
     for(const sd of [-1,1]){
-      box(g,'cirrus_ws'+(sd>0?'1':'2'),0.32,0.50,0.05,MAT.glass,[sd*0.35,0.37,1.38],[-0.70,sd*0.36,-sd*0.20]);
+      box(g,'cirrus_ws'+(sd>0?'1':'2'),0.32,0.50,0.05,MAT.canopyGlass,[sd*0.35,0.37,1.38],[-0.70,sd*0.36,-sd*0.20]);
       box(g,'cirrus_wsMul'+(sd>0?'R':'L'),0.04,0.52,0.06,MAT.dark,[sd*0.27,0.39,1.43],[-0.73,sd*0.18,-sd*0.10]);
     }
-    box(g,'cirrus_swL',0.05,0.34,1.35,MAT.glass,[-0.53,0.28,0.15]);
-    box(g,'cirrus_swR',0.05,0.34,1.35,MAT.glass,[ 0.53,0.28,0.15]);
+    box(g,'cirrus_swL',0.05,0.34,1.35,MAT.canopyGlass,[-0.53,0.28,0.15]);
+    box(g,'cirrus_swR',0.05,0.34,1.35,MAT.canopyGlass,[ 0.53,0.28,0.15]);
     box(g,'cirrus_roof',0.82,0.06,1.15,MAT.white,[0,0.54,0.1]);
     sph(g,'cirrus_rearFair',0.95,0.50,1.25,MAT.white,[0,0.38,-0.75]);
     box(g,'cirrus_ant0',0.04,0.22,0.22,MAT.white,[0,0.68,-0.55],[-0.35,0,0]);
@@ -11671,8 +11712,8 @@ NJ.forEach(p=>{if(p.analog)ANALOG_SET.add(p.id);if(p.brand==='airbus')AIRBUS_SET
     }
     sph(g,'f18_spine',0.58,0.38,4.6,gm,[0,0.58,1.2]);
     // 2-piece teardrop fighter canopy + dark bow frame + HUD combiner
-    const canF=BABYLON.MeshBuilder.CreateSphere('f18_ws0',{diameter:1,segments:14},scene);canF.scaling.set(.74,.52,1.45);canF.position.set(0,.56,5.55);canF.material=MAT.glass;canF.parent=g;canF.isPickable=false;
-    const canA=BABYLON.MeshBuilder.CreateSphere('f18_ws1',{diameter:1,segments:14},scene);canA.scaling.set(.80,.62,2.10);canA.position.set(0,.62,4.15);canA.material=MAT.glass;canA.parent=g;canA.isPickable=false;
+    const canF=BABYLON.MeshBuilder.CreateSphere('f18_ws0',{diameter:1,segments:14},scene);canF.scaling.set(.74,.52,1.45);canF.position.set(0,.56,5.55);canF.material=MAT.canopyGlass;canF.parent=g;canF.isPickable=false;
+    const canA=BABYLON.MeshBuilder.CreateSphere('f18_ws1',{diameter:1,segments:14},scene);canA.scaling.set(.80,.62,2.10);canA.position.set(0,.62,4.15);canA.material=MAT.canopyGlass;canA.parent=g;canA.isPickable=false;
     box(g,'f18_canFrame',0.78,0.07,0.09,MAT.dark,[0,0.64,4.95]);
     const hudM=new BABYLON.StandardMaterial('f18_hudM',scene);hudM.emissiveColor=new BABYLON.Color3(0.2,1.0,0.5);hudM.alpha=0.55;hudM.disableLighting=true;
     box(g,'f18_hudGlass',0.24,0.18,0.02,hudM,[0,0.62,5.65],[-0.7,0,0]);
@@ -11681,7 +11722,12 @@ NJ.forEach(p=>{if(p.analog)ANALOG_SET.add(p.id);if(p.brand==='airbus')AIRBUS_SET
     g.metadata={gearGroup:gear,fixed:false};return g;}
   function buildDC8Model(){return buildJet('dc8',{fus:[{z:28,r:.12},{z:26,r:1.0},{z:23,r:1.65},{z:18,r:1.9},{z:-14,r:1.9},{z:-21,r:1.5,yo:.4},{z:-26,r:.7,yo:1.0},{z:-28.5,r:.12,yo:1.3}].map(p=>({w:1,h:1,yo:0,flat:.14,...p})),wing:[{s:1.9,c:8,t:.12,zLE:4,y:-1.1},{s:9,c:5.5,t:.11,zLE:-1.5,y:-.5},{s:21.5,c:2.2,t:.1,zLE:-10,y:.4}],fin:[{s:1.9,c:7,t:.14,zLE:-19},{s:5,c:4.5,t:.12,zLE:-22},{s:8.5,c:2.2,t:.1,zLE:-25}],htail:[{s:.3,c:4,t:.12,zLE:-21.5,y:1.2},{s:7,c:2.2,t:.1,zLE:-26,y:1.6}],engines:[{x:5.2,y:-2.1,z:.3,r:.75,len:5.6},{x:-5.2,y:-2.1,z:.3,r:.75,len:5.6},{x:11.2,y:-1.7,z:-1.8,r:.75,len:5.6},{x:-11.2,y:-1.7,z:-1.8,r:.75,len:5.6}],ws:[1.5,.9,.9,25.2],gear:[[0,24],[-3.0,-2],[3.0,-2],[-1.2,-5],[1.2,-5]],gh:3.2});}
   function buildB747Model(){const g=buildJet('b747',{fus:[{z:30,r:.2},{z:28,r:1.5},{z:25,r:2.5},{z:19,r:3.0},{z:-18,r:3.0},{z:-25,r:2.2,yo:.6},{z:-29,r:1.0,yo:1.5},{z:-30.5,r:.2,yo:1.9}].map(p=>({w:1,h:1,yo:0,flat:.12,...p})),wing:[{s:3,c:11,t:.13,zLE:5,y:-1.9},{s:12,c:7.5,t:.11,zLE:-3,y:-1.1},{s:22,c:4,t:.1,zLE:-12,y:.2},{s:30,c:2,t:.08,zLE:-18,y:1.6}],fin:[{s:3,c:10,t:.14,zLE:-17},{s:8,c:7,t:.12,zLE:-21.5},{s:13.5,c:3.4,t:.1,zLE:-26}],htail:[{s:.3,c:6,t:.12,zLE:-22,y:1.8},{s:10,c:3,t:.1,zLE:-28,y:2.8}],engines:[{x:10.5,y:-3.3,z:-.5,r:1.4,len:7.5},{x:-10.5,y:-3.3,z:-.5,r:1.4,len:7.5},{x:21,y:-2.4,z:-9.9,r:1.4,len:7},{x:-21,y:-2.4,z:-9.9,r:1.4,len:7}],ws:[1.8,.9,3.0,28.2],gear:[[0,26],[-4.2,-2],[4.2,-2],[-5.4,-4.5],[5.4,-4.5],[-1.6,-6],[1.6,-6]],gh:5.0});
-    tubeSmooth('b747_fusHump',[{z:29.5,r:.15,yo:2.6},{z:28,r:1.0,yo:2.7},{z:25,r:1.5,yo:2.6},{z:15,r:1.62,yo:2.5},{z:7,r:1.45,yo:2.2},{z:-2,r:.6,yo:2.0}].map(p=>({w:1,h:1,flat:.1,...p})),MAT.white,g);return g;}
+    const humpSt=[{z:29.5,r:.15,yo:2.6},{z:28,r:1.0,yo:2.7},{z:25,r:1.5,yo:2.6},{z:15,r:1.62,yo:2.5},{z:7,r:1.45,yo:2.2},{z:-2,r:.6,yo:2.0}].map(p=>({w:1,h:1,flat:.1,...p}));
+    tubeSmooth('b747_fusHump',humpSt,MAT.white,g);
+    // Move 747 windshield from lower deck nose up onto the upper-deck hump
+    g.getChildMeshes().forEach(m=>{if(/^b747_(wsP|pilM)/.test(m.name))m.dispose();});
+    addContouredWindshield(g,'b747',humpSt,27.0,0.95,MAT.glass,MAT.dark);
+    return g;}
   function buildMD83Model(){return buildJet('md83',{fus:[{z:22,r:.1},{z:20.5,r:.8},{z:18.5,r:1.2},{z:11,r:1.3},{z:-10,r:1.3},{z:-16,r:1.0,yo:.35},{z:-20.5,r:.4,yo:.9},{z:-22,r:.1,yo:1.1}].map(p=>({w:1,h:1,yo:0,flat:.15,...p})),wing:[{s:1.5,c:5,t:.13,zLE:3,y:-.65},{s:7.5,c:3.6,t:.11,zLE:.5,y:-.3},{s:16.3,c:1.5,t:.1,zLE:-3.5,y:.15}],fin:[{s:1.5,c:5.5,t:.14,zLE:-15},{s:5.5,c:3.8,t:.12,zLE:-17.8},{s:8.6,c:2,t:.1,zLE:-20.3}],htail:[{s:.2,c:3,t:.12,zLE:-19,y:8.6},{s:5.5,c:1.6,t:.1,zLE:-21.3,y:8.6}],engines:[{x:2.3,y:.6,z:-13,r:.88,len:5.6},{x:-2.3,y:.6,z:-13,r:.88,len:5.6}],ws:[1.25,.8,.7,19.8],gear:[[0,18.5],[-2.5,0],[2.5,0]],gh:1.9});}
   function buildCRJ9Model(){return buildJet('crj9',{fus:[{z:18.5,r:.08},{z:17.2,r:.6},{z:15.5,r:.95},{z:10,r:1.05},{z:-9,r:1.05},{z:-14,r:.8,yo:.3},{z:-17.5,r:.3,yo:.75},{z:-18.6,r:.08,yo:.9}].map(p=>({w:1,h:1,yo:0,flat:.12,...p})),wing:[{s:1.2,c:4,t:.13,zLE:2,y:-.55},{s:5.5,c:2.8,t:.11,zLE:-.3,y:-.3},{s:12.2,c:1.2,t:.09,zLE:-3.6,y:.15}],fin:[{s:1.1,c:4.5,t:.14,zLE:-12.8},{s:4,c:3,t:.12,zLE:-15.3},{s:6.3,c:1.7,t:.1,zLE:-17.6}],htail:[{s:.2,c:2.3,t:.12,zLE:-16.8,y:6.3},{s:3.8,c:1.2,t:.1,zLE:-18.4,y:6.3}],engines:[{x:1.95,y:.55,z:-10.8,r:.68,len:4},{x:-1.95,y:.55,z:-10.8,r:.68,len:4}],ws:[1,.7,.6,16.2],gear:[[0,15.5],[-2,-.5],[2,-.5]],gh:1.5});}
   function buildDHC8Model(){const g=buildJet('dhc8',{fus:[{z:16.5,r:.08},{z:15.4,r:.7},{z:13.6,r:1.2},{z:9,r:1.35},{z:-6,r:1.35},{z:-11,r:1.05,yo:.35},{z:-15,r:.45,yo:.95},{z:-16.4,r:.1,yo:1.15}].map(p=>({w:1,h:1,yo:0,flat:.15,...p})),wing:[{s:1.3,c:2.9,t:.16,zLE:2.3,y:1.5},{s:7,c:2.5,t:.14,zLE:2.0,y:1.55},{s:14.1,c:1.2,t:.11,zLE:1.3,y:1.6}],fin:[{s:1.3,c:4.2,t:.14,zLE:-10.5},{s:4,c:3,t:.12,zLE:-13.3},{s:6.4,c:1.9,t:.1,zLE:-15.2}],htail:[{s:.2,c:2.4,t:.12,zLE:-14.6,y:6.4},{s:4.2,c:1.3,t:.1,zLE:-15.9,y:6.4}],engines:[{x:4.2,y:1.05,z:-.2,r:.62,len:6.6},{x:-4.2,y:1.05,z:-.2,r:.62,len:6.6}],ws:[1.2,.75,.75,14.6],gear:[[0,13.2],[-4.2,-.6],[4.2,-.6]],gh:2.3});
@@ -12294,7 +12340,7 @@ NJ.forEach(p=>{if(p.analog)ANALOG_SET.add(p.id);if(p.brand==='airbus')AIRBUS_SET
 
   initMats();
   try{MAT.white.clearCoat.isEnabled=true;MAT.white.clearCoat.intensity=.85;MAT.white.clearCoat.roughness=.05;MAT.white.roughness=.24;
-    MAT.glass.clearCoat.isEnabled=true;MAT.glass.roughness=.035;MAT.glass.metallic=.48;
+    MAT.glass.clearCoat.isEnabled=true;MAT.glass.roughness=.02;MAT.glass.metallic=.04;MAT.glass.environmentIntensity=.95;
     if(M.body&&M.body.clearCoat){M.body.clearCoat.isEnabled=true;M.body.clearCoat.intensity=.85;M.body.clearCoat.roughness=.06;}
     if(M.fus&&M.fus.clearCoat){M.fus.clearCoat.isEnabled=true;M.fus.clearCoat.intensity=.85;M.fus.clearCoat.roughness=.06;}}catch(e){console.warn('paint',e);}
 
@@ -13612,7 +13658,7 @@ void main(){
   const mpPanel=document.createElement('div');
   mpPanel.id='mpPanel';
   mpPanel.innerHTML=`
-    <div class="fh"><span>🌐 GLOBAL MULTIPLAYER</span><a href="/atc.html" target="_blank" rel="noopener" style="font-size:10px;color:#4ade80;text-decoration:none;border:1px solid rgba(34,197,94,.45);background:rgba(20,83,45,.35);padding:3px 7px;border-radius:6px;letter-spacing:.6px;margin-left:auto;margin-right:6px">📡 ATC PAGE ↗</a><button id="mpCloseBtn" type="button">✕</button></div>
+    <div class="fh"><span>🌐 GLOBAL MULTIPLAYER</span><a href="atc.html" target="_blank" rel="noopener" style="font-size:10px;color:#4ade80;text-decoration:none;border:1px solid rgba(34,197,94,.45);background:rgba(20,83,45,.35);padding:3px 7px;border-radius:6px;letter-spacing:.6px;margin-left:auto;margin-right:6px">📡 ATC PAGE ↗</a><button id="mpCloseBtn" type="button">✕</button></div>
     <div class="row">
       <input id="mpCallsignInp" type="text" maxlength="14" placeholder="CALLSIGN" style="flex:1;min-width:110px">
       <button id="mpJoinBtn" type="button">UPDATE</button>
