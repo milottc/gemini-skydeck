@@ -2269,11 +2269,13 @@ const cbm=tmat(cb,.45);
     };
     const alerts=window._cockpitAlerts||{warning:false,caution:false};
     const fltSet=typeof faults!=='undefined'?new Set(faults.list()):new Set();
-    // Capt & F/O Master Fire Warning + Master Caution (y=12..78)
-    btn(24,14,76,62,'FIRE WARN','#d92d20',alerts.warning&&!DSP.warnAck,'#7a2b25');
-    btn(108,14,84,62,'MAST CAUT','#e89c1e',alerts.caution&&!DSP.cautionAck,'#7a5a1c');
-    btn(1436,14,76,62,'FIRE WARN','#d92d20',alerts.warning&&!DSP.warnAck,'#7a2b25');
-    btn(1344,14,84,62,'MAST CAUT','#e89c1e',alerts.caution&&!DSP.cautionAck,'#7a5a1c');
+    // Capt & F/O Master Warning + Master Caution (y=12..78)
+    const warnLit=!!(alerts.warning&&(!DSP.warnAck||window._mwTestFlash));
+    const cautLit=!!(alerts.caution&&(!DSP.cautionAck||window._mcTestFlash));
+    btn(24,14,76,62,'MSTR WARN','#d92d20',warnLit||!!window._mwTestFlash,alerts.warning?'#ff7a70':'#7a2b25');
+    btn(108,14,84,62,'MSTR CAUT','#e89c1e',cautLit||!!window._mcTestFlash,alerts.caution?'#ffd269':'#7a5a1c');
+    btn(1436,14,76,62,'MSTR WARN','#d92d20',warnLit||!!window._mwTestFlash,alerts.warning?'#ff7a70':'#7a2b25');
+    btn(1344,14,84,62,'MSTR CAUT','#e89c1e',cautLit||!!window._mcTestFlash,alerts.caution?'#ffd269':'#7a5a1c');
     // Capt Six-Pack (x=204..342, y=14..78) — Dark Cockpit except active system fault/off
     const pwrOn=typeof electricalPower==='function'?electricalPower():true;
     const sixL=[
@@ -2356,12 +2358,19 @@ const cbm=tmat(cb,.45);
   };
   CKI.addTex('panel',PW,PH,paintPanelControls);
   const panelRect=(x,y,w,h,label,act,st)=>CKI.rect('panel',[x,y,w,h],{label,state:st||(()=>label),act});
-  const acknowledgeWarning=()=>{DSP.warnAck=true;stopAllCallouts();paintPanelControls();};
-  const acknowledgeCaution=()=>{DSP.cautionAck=true;paintPanelControls();};
+  const acknowledgeWarning=()=>{
+    if(typeof window.acknowledgeMasterWarning==='function'){window.acknowledgeMasterWarning();paintPanelControls();return;}
+    DSP.warnAck=true;stopAllCallouts();paintPanelControls();
+  };
+  const acknowledgeCaution=()=>{
+    if(typeof window.acknowledgeMasterCaution==='function'){window.acknowledgeMasterCaution();paintPanelControls();return;}
+    DSP.cautionAck=true;paintPanelControls();
+  };
+  window._paintPanelControls=paintPanelControls;
   $('mwWarn')?.addEventListener('click',acknowledgeWarning);
   $('mwCaution')?.addEventListener('click',acknowledgeCaution);
-  [24,1436].forEach(x=>panelRect(x,14,76,62,'FIRE WARNING · silence alert',acknowledgeWarning));
-  [108,1344].forEach(x=>panelRect(x,14,84,62,'MASTER CAUTION · acknowledge',acknowledgeCaution));
+  [24,1436].forEach(x=>panelRect(x,14,76,62,'MASTER WARNING · silence / test',acknowledgeWarning));
+  [108,1344].forEach(x=>panelRect(x,14,84,62,'MASTER CAUTION · acknowledge / test',acknowledgeCaution));
   panelRect(764,14,68,62,'CANC · cancel EICAS cautions',()=>{
     DSP.cancelled=[...new Set(DSP.cancelled.concat(faults.list().filter(name=>(FAULTS[name]?.sev||1)<3)))];
     say('EICAS CAUTIONS CANCELLED');paintPanelControls();
@@ -2497,7 +2506,7 @@ const cbm=tmat(cb,.45);
     def(6,0,1,'NOSE',()=>window._taxiOn!==false,()=>{window._taxiOn=!(window._taxiOn!==false);say('TAXI LIGHT '+(window._taxiOn?'ON':'OFF'));},'TAXI / NOSE LIGHT');
     def(6,0,2,'STRBE',()=>window._strobeOn!==false,()=>{window._strobeOn=!(window._strobeOn!==false);say('STROBES '+(window._strobeOn?'ON':'OFF'));},'STROBE LIGHTS');
     def(6,0,3,'NAV',()=>window._navOn!==false,()=>{window._navOn=!(window._navOn!==false);say('NAV LIGHTS '+(window._navOn?'ON':'OFF'));},'NAV LIGHTS');
-    def(6,1,0,'BELTS',()=>!!window._belts,()=>{const modes=['AUTO','ON','OFF'];AIRSYS.cabin.beltMode=modes[(modes.indexOf(AIRSYS.cabin.beltMode)+1)%modes.length];snd('chime');say('SEAT BELT SIGN '+AIRSYS.cabin.beltMode);},'SEAT BELT SIGN · AUTO / ON / OFF',()=>AIRSYS.cabin.beltMode);
+    def(6,1,0,'BELTS',()=>!!window._belts,()=>{const modes=['AUTO','ON','OFF'];AIRSYS.cabin.beltMode=modes[(modes.indexOf(AIRSYS.cabin.beltMode)+1)%modes.length];if(typeof window.playCabinChime==='function')window.playCabinChime();else snd('chime');say('SEAT BELT SIGN '+AIRSYS.cabin.beltMode);},'SEAT BELT SIGN · AUTO / ON / OFF',()=>AIRSYS.cabin.beltMode);
     def(6,1,1,'NOSMK',()=>AIRSYS.cabin.noSmoke,()=>{AIRSYS.cabin.noSmoke=!AIRSYS.cabin.noSmoke;window._noSmoke=AIRSYS.cabin.noSmoke;say('NO SMOKING SIGN '+(AIRSYS.cabin.noSmoke?'ON':'OFF'));},'NO SMOKING SIGN');
     def(6,1,2,'DOME',()=>!!window._dome,()=>{window._dome=!window._dome;try{scene.getLightByName('cpL').setEnabled(window._dome);scene.getLightByName('cpL2').setEnabled(window._dome);}catch(e){}},'COCKPIT DOME LIGHT');
     def(6,1,3,'BEACON',()=>AIRSYS.lights.beacon,()=>{AIRSYS.lights.beacon=!AIRSYS.lights.beacon;say('BEACON LIGHT '+(AIRSYS.lights.beacon?'ON':'OFF'));},'BEACON LIGHT');
@@ -2546,7 +2555,7 @@ const cbm=tmat(cb,.45);
     kdef(5,2,'ISOL VLV',()=>AIRSYS.air.outflow==='AUTO',()=>{AIRSYS.air.outflow=AIRSYS.air.outflow==='AUTO'?'MAN':'AUTO';say('ISOLATION VALVE '+AIRSYS.air.outflow);},'#3b82d6','ISOLATION / OUTFLOW VALVE');
     kdef(5,3,'CAB ALT',()=>false,()=>say('CABIN PRESSURIZATION AUTO · '+AIRSYS.air.zoneTemp+'°C'),'#e89c1e','CABIN ALTITUDE CHECK');
     kdef(6,0,'ALL LTS',()=>!!landingOn,()=>{dispatchKey('KeyL');},'#2ec866','LANDING / RUNWAY TURNOFF LIGHTS');
-    kdef(6,1,'CHIME',()=>!!window._belts,()=>{snd('chime');say('ATTENDANT CHIME');},'#3b82d6','CABIN ATTENDANT CALL CHIME');
+    kdef(6,1,'CHIME',()=>!!window._belts,()=>{if(typeof window.playCabinChime==='function')window.playCabinChime();else snd('chime');say('ATTENDANT CHIME');},'#3b82d6','CABIN ATTENDANT CALL CHIME');
     kdef(6,2,'DOME BRT',()=>!!window._dome,()=>{window._dome=!window._dome;try{scene.getLightByName('cpL').setEnabled(window._dome);scene.getLightByName('cpL2').setEnabled(window._dome);}catch(e){}},'#e89c1e','FLIGHT DECK DOME LIGHT');
     kdef(6,3,'EMER LT',()=>AIRSYS.cabin.emergencyLights==='ON',()=>{const m=['OFF','ARMED','ON'];AIRSYS.cabin.emergencyLights=m[(m.indexOf(AIRSYS.cabin.emergencyLights)+1)%3];say('EMER LIGHTS '+AIRSYS.cabin.emergencyLights);},'#e89c1e','EMERGENCY EXIT LIGHTS');
     kdef(7,0,'ENG 1 FIRE',()=>!!ENG.fireWarning.L,()=>toggleFireHandle('L'),'#d92d20','ENGINE 1 FIRE HANDLE');
@@ -3271,8 +3280,13 @@ class FaultController{
   }
   onLatch(name){
     const f=FAULTS[name]; console.warn('[FAULT LATCHED]',name,f?f.label:name);
-    if(f&&(f.sev>=3||name==='OVERSPEED'))DSP.warnAck=false;
-    else if(f&&f.sev===2)DSP.cautionAck=false;
+    if(f&&(f.sev>=3||name==='OVERSPEED')){
+      DSP.warnAck=false;
+      try{if(typeof masterWarn==='function')masterWarn(f.sev>=3&&name!=='OVERSPEED');}catch(e){}
+    }else if(f&&f.sev===2){
+      DSP.cautionAck=false;
+      try{if(typeof masterCaution==='function')masterCaution();}catch(e){}
+    }
     if(typeof showMsg==='function') showMsg('⚠ '+((f&&f.label)||name),3500);
     if(f&&f.sev>=3&&typeof camState!=='undefined') camState.shake=Math.max(camState.shake,1.8);
     try{sensorLatch(name);}catch(e){}
@@ -3294,7 +3308,7 @@ function triggerFire(key){
   fireTimers[key]=0;
   ENG.fireWarning[key]=true;
   XF.fireSaid[key]=performance.now()/1000;
-  try{masterWarn();setTimeout(()=>{if(faults.has('ENG_FIRE_'+key))speak(key==='L'?'engine 1 fire':'engine 2 fire');},450);}catch(e){}
+  try{masterWarn(true);setTimeout(()=>{if(faults.has('ENG_FIRE_'+key))speak(key==='L'?'engine 1 fire':'engine 2 fire');},450);}catch(e){}
 }
 function extinguishFire(key){
   faults.clear('ENG_FIRE_'+key);
@@ -3360,27 +3374,36 @@ function updateFaults(dt){
 function updateFaultHUD(){
   const panel=document.getElementById('faultPanel');
   const list=document.getElementById('faultList');
-  const mw=document.getElementById('masterWarn');
   const mwWarn=document.getElementById('mwWarn');
   const mwCaution=document.getElementById('mwCaution');
   const items=faults.list(),worst=faults.worst();
-  const masterWarning=worst>=3||faults.has('OVERSPEED');
-  window._cockpitAlerts={warning:masterWarning,caution:worst===2};
+  const live=(typeof window._flightAlertState==='object'&&window._flightAlertState)?window._flightAlertState:{warning:false,caution:false,continuous:false};
+  const masterWarning=worst>=3||faults.has('OVERSPEED')||!!live.warning;
+  const masterCaution=worst===2||!!live.caution;
+  window._cockpitAlerts={warning:masterWarning,caution:masterCaution};
   if(items.length===0){
-    panel.classList.remove('show'); mw.classList.remove('on');
-    mwWarn.classList.remove('show'); mwCaution.classList.remove('show');
+    if(panel)panel.classList.remove('show');
   } else {
-    panel.classList.add('show');
+    if(panel)panel.classList.add('show');
     let html='';
     for(const n of items){
       const f=FAULTS[n]||{sev:1,label:n,reset:'LATCHED'};
       const cls=f.sev>=3?'sev3':(f.sev===2?'':'sev1');
       html+=`<div class="faultRow ${cls}"><span>${f.label}</span><span class="rst">${f.reset}</span></div>`;
     }
-    list.innerHTML=html;
-    mw.classList.add('on');
-    mwWarn.classList.toggle('show', masterWarning&&!DSP.warnAck);
-    mwCaution.classList.toggle('show', worst===2&&!DSP.cautionAck);
+    if(list)list.innerHTML=html;
+  }
+  if(!masterWarning&&typeof MASTER_CHIME!=='undefined')MASTER_CHIME.stopWarning();
+  if(!masterCaution&&typeof MASTER_CHIME!=='undefined')MASTER_CHIME.stopCaution();
+  if(mwWarn){
+    const unack=masterWarning&&!DSP.warnAck;
+    mwWarn.classList.toggle('show',unack||!!window._mwTestFlash);
+    mwWarn.classList.toggle('ack',masterWarning&&DSP.warnAck&&!window._mwTestFlash);
+  }
+  if(mwCaution){
+    const unackC=masterCaution&&!DSP.cautionAck;
+    mwCaution.classList.toggle('show',unackC||!!window._mcTestFlash);
+    mwCaution.classList.toggle('ack',masterCaution&&DSP.cautionAck&&!window._mcTestFlash);
   }
   try{
     const cduMeshRef=scene.getMeshByName('cdu');
@@ -3421,6 +3444,10 @@ function resetAircraft(lat,lon,elev){
   faults.clearAll();
   fireTimers.L=0;fireTimers.R=0;
   faultT.oil=0;faultT.cab=0;plane._ej=undefined;engFactor.L=1;engFactor.R=1;
+  try{if(typeof XF!=='undefined'){XF._v1Said=false;XF.lastAgl=0;XF._prevWarnSet=new Set();XF._prevCautSet=new Set();}}catch(e){}
+  try{window._wxShearActive=false;window._reactiveWindshearUntil=0;window._flightAlertState=null;}catch(e){}
+  try{if(typeof MASTER_CHIME!=='undefined')MASTER_CHIME.stopAll();}catch(e){}
+  try{if(typeof AVIATION_ALERT_AUDIO!=='undefined')AVIATION_ALERT_AUDIO.clear();}catch(e){}
   const code=currentLocation.code;
   const start=currentLocation.start;
   if(RUNWAYS[code] && start!=='cruise'){
@@ -4808,9 +4835,10 @@ function updateHUD(){
     el.stallWarn.textContent=txt;el.stallWarn.classList.toggle('on',on);}
   {
     const inCell=window._wxrInside;
-    const stormOn=(currentWeather.turb>0.8||(inCell&&inCell.lvl>=2))&&!plane.onGround;
+    const shearOn=!!window._wxShearActive;
+    const stormOn=(shearOn||currentWeather.turb>0.8||(inCell&&inCell.lvl>=2))&&!plane.onGround;
     if(el.windWarn){
-      el.windWarn.textContent=(inCell&&inCell.lvl>=3)?'⚠ SEVERE STORM CELL · DEVIATE ON WXR':(inCell&&inCell.lvl>=2)?'⚠ CONVECTIVE CELL · AVOID ON WXR':'⚠ WIND SHEAR / TURBULENCE';
+      el.windWarn.textContent=shearOn?'⚠ WINDSHEAR · INCREASE THRUST':(inCell&&inCell.lvl>=3)?'⚠ SEVERE STORM CELL · DEVIATE ON WXR':(inCell&&inCell.lvl>=2)?'⚠ CONVECTIVE CELL · AVOID ON WXR':'⚠ WIND SHEAR / TURBULENCE';
       el.windWarn.classList.toggle('on',!!stormOn);
     }
   }
@@ -6539,6 +6567,7 @@ function updateTraffic(dt){
       const el=nowSec-TCAS_V.t0;
       let raKey=TCAS_V.dir>0?'descend':'climb';
       if(el>8)raKey=TCAS_V.dir>0?'descendNow':'climbNow';
+      else if(el>4&&((TCAS_V.dir>0&&plane.vel.y<-4)||(TCAS_V.dir<0&&plane.vel.y>4)))raKey='maintainVerticalSpeedUrgent';
       // Priority 9: lower than ALL GPWS (0..6), Stall (1), and Altitude Callouts (4)
       AVIATION_ALERT_AUDIO.setCondition('tcas-ra',raKey,9,7000);
     }else AVIATION_ALERT_AUDIO.resolve('tcas-ra');
@@ -7582,6 +7611,42 @@ function ilsCalc(){
   o.valid=true;o.loc=-ang/2.5;o.gs=(gsAng-3)/0.7;o.d=d;o.angDeg=ang;
   return o;
 }
+function ilsGpwsCalc(){
+  const primary=ilsCalc();
+  if(primary&&primary.valid)return primary;
+  const o={valid:false,loc:0,gs:0,d:0};
+  if(runwayLenM>0){
+    const h=((runwayHdgDeg+180)%360)*Math.PI/180,dX=Math.sin(h),dZ=-Math.cos(h),pX=Math.cos(h),pZ=Math.sin(h);
+    const along=plane.pos.x*dX+plane.pos.z*dZ,across=plane.pos.x*pX+plane.pos.z*pZ;
+    const d=(-runwayLenM/2+350)-along;
+    if(d>=150&&d<=40000){
+      const ang=Math.atan2(across,d)*180/Math.PI;
+      if(Math.abs(ang)<=25){
+        const gsAng=Math.atan2(plane.pos.y-(runwayY+ACFG.gearHeight),d)*180/Math.PI;
+        o.valid=true;o.loc=-ang/2.5;o.gs=(gsAng-3)/0.7;o.d=d;o.angDeg=ang;
+        return o;
+      }
+    }
+  }
+  if(typeof FP!=='undefined'&&FP.dest&&LOCS[FP.dest]&&RUNWAYS[FP.dest]){
+    const DL=LOCS[FP.dest],DRW=RUNWAYS[FP.dest],dw=llToWorld(DL.lat,DL.lon);
+    for(const hdgDeg of [DRW.hdg||0,((DRW.hdg||0)+180)%360]){
+      const h=hdgDeg*Math.PI/180,dX=Math.sin(h),dZ=-Math.cos(h),pX=Math.cos(h),pZ=Math.sin(h);
+      const rx=plane.pos.x-dw.x,rz=plane.pos.z-dw.z;
+      const along=rx*dX+rz*dZ,across=rx*pX+rz*pZ;
+      const d=(-(DRW.len||3000)/2+350)-along;
+      if(d>=150&&d<=40000){
+        const ang=Math.atan2(across,d)*180/Math.PI;
+        if(Math.abs(ang)<=25){
+          const gsAng=Math.atan2(plane.pos.y-((DL.elev||0)+ACFG.gearHeight),d)*180/Math.PI;
+          o.valid=true;o.loc=-ang/2.5;o.gs=(gsAng-3)/0.7;o.d=d;o.angDeg=ang;
+          return o;
+        }
+      }
+    }
+  }
+  return o;
+}
 /* Purple checkpoints: single source of truth is SET.purple (default off). Any toggle path (\ key, cockpit button, settings) saves it. */
 const ILSP={get on(){return !!SET.purple;},set on(v){SET.purple=!!v;saveSet();}};
 
@@ -7654,6 +7719,7 @@ const ILSP={get on(){return !!SET.purple;},set on(v){SET.purple=!!v;saveSet();}}
   const phase=()=>performance.now()/1000;
   scene.registerBeforeRender(()=>{
     let il;try{il=ilsCalc();}catch(e){il={valid:false};}window._ilsDev=il;
+    try{window._ilsGpwsDev=(il&&il.valid)?il:ilsGpwsCalc();}catch(e){window._ilsGpwsDev=il;}
     const show=ILSP.on&&runwayLenM>0&&il.d>0&&il.d<40000&&!plane.onGround&&Math.abs(il.angDeg||99)<40;
     root.setEnabled(!!show);if(!show)return;
     const h=runwayHdgDeg*Math.PI/180,al=-runwayLenM/2+350;
@@ -8554,7 +8620,7 @@ const atc=(function(){
     manualCenter:false,monitorAll:false,controllers:[]
   };
   const box=document.createElement('div');box.id='atc';
-  box.innerHTML='<div class="fh"><span>ATC · CLEARANCES</span><span><button id="atcV">🔊</button> <button id="atcX">✕</button></span></div><div class="atcCenterBar"><select id="atcCtrSel" title="Select ATC Center frequency"><option value="AUTO">AUTO · Matched Center</option></select><label class="atcMonLbl" title="Listen to all ATC Centers worldwide"><input id="atcMonAll" type="checkbox">All</label><span id="atcOnlineTag" class="empty">SIM ATC</span><a id="atcOpenPage" href="/atc.html" target="_blank" rel="noopener">📡 ATC Page ↗</a></div><div id="atcFq" style="font:700 10.5px monospace;color:#7dd3fc;margin:-2px 0 6px;letter-spacing:.5px"></div><div id="atcLog"></div><div class="bt" id="atcB"></div>';
+  box.innerHTML='<div class="fh"><span>ATC · CLEARANCES</span><span><button id="atcAttBtn" title="Cabin Attendant Chime">🔔</button> <button id="atcV" title="Mute/Unmute ATC Voice">🔊</button> <button id="atcX">✕</button></span></div><div class="atcCenterBar"><select id="atcCtrSel" title="Select ATC Center frequency"><option value="AUTO">AUTO · Matched Center</option></select><label class="atcMonLbl" title="Listen to all ATC Centers worldwide"><input id="atcMonAll" type="checkbox">All</label><span id="atcOnlineTag" class="empty">SIM ATC</span><a id="atcOpenPage" href="/atc.html" target="_blank" rel="noopener">📡 ATC Page ↗</a></div><div id="atcFq" style="font:700 10.5px monospace;color:#7dd3fc;margin:-2px 0 6px;letter-spacing:.5px"></div><div id="atcLog"></div><div class="bt" id="atcB"></div>';
   document.body.appendChild(box);
   const ab=document.createElement('button');ab.id='atcBtn';ab.type='button';ab.textContent='📻 ATC';ab.title='ATC Clearances (K)';
   const _hbA=document.getElementById('hudBar'),_twA=document.getElementById('toolsWrap');
@@ -8693,6 +8759,7 @@ const atc=(function(){
     box.classList.toggle('show',open);ab.classList.toggle('on',open);
   };
   ab.addEventListener('click',tog);document.getElementById('atcX').addEventListener('click',()=>{box.classList.remove('show');ab.classList.remove('on');});
+  document.getElementById('atcAttBtn')?.addEventListener('click',()=>{if(typeof window.playCabinChime==='function')window.playCabinChime();say('p','Cabin crew, prepare for takeoff / landing.');});
   document.getElementById('atcV').addEventListener('click',e=>{st.voice=!st.voice;e.target.textContent=st.voice?'🔊':'🔇';if(!st.voice&&window.speechSynthesis)speechSynthesis.cancel();});
   window.addEventListener('keydown',e=>{if(e.code==='KeyK'&&!e.shiftKey&&!/INPUT|SELECT/.test((e.target||{}).tagName||''))tog();});
   box.addEventListener('keydown',e=>e.stopPropagation());
@@ -8802,6 +8869,7 @@ const AVIATION_AUDIO_CONFIG={
     increaseDescent:'increase-descend.mp3',
     monitorVerticalSpeed:'monitor-vertical-speed.mp3',
     maintainVerticalSpeed:'maintain-vertical-speed.mp3',
+    maintainVerticalSpeedUrgent:'maintain-maintain-vertical-speed.mp3',
     adjustVerticalSpeed:'adjust.mp3',
     levelOff:'maintain-vertical-speed.mp3',
     clearOfConflict:'airbus-clear-of-conflict-warning.mp3',
@@ -8816,22 +8884,39 @@ const AVIATION_AUDIO_CONFIG={
     bankAngle:'BNKANG.wav',
     dontSink:'DONSNK.wav',
     windshear:'boeing_737_windshear.mp3',
+    windshearClassic:'WINSHR.wav',
     minimums:'MINIM.wav',
-    approachingMinimums:'APRMIN.wav'
+    approachingMinimums:'APRMIN.wav',
+    v1:'airbus-v1-callout.mp3',
+    cabinChime:'ATTEND.wav',
+    masterWarning:'pmdg_777_masterwarning.mp3',
+    masterCaution:'master_caution.mp3'
   },
   profiles:{
     boeing:{
-      alerts:{},
+      alerts:{
+        masterWarning:'pmdg_777_masterwarning.mp3',
+        masterWarningLoop:'pmdg_777_masterwarning.mp3',
+        masterCaution:'master_caution.mp3',
+        apdisc:'boeing-ap-disconnect.mp3',
+        maintainVerticalSpeed:'maintain-vertical-speed.mp3'
+      },
       callouts:{
         altitude:{2500:'2500.wav',1000:'1000.wav',500:'500.wav',400:'400.wav',300:'300.wav',200:'200.wav',100:'100.wav',50:'50.wav',40:'40.wav',30:'30.wav',20:'20.wav',10:'10.wav'},
-        minimum:'MINIM.wav',approachingMinimums:'APRMIN.wav',hundredAbove:'100.wav'
+        minimum:'MINIM.wav',approachingMinimums:'APRMIN.wav',hundredAbove:'100.wav',v1:'airbus-v1-callout.mp3'
       }
     },
     md:{
-      alerts:{},
+      alerts:{
+        windshear:'WINSHR.wav',
+        apdisc:'APDIS2.wav',
+        masterWarning:'pmdg_777_masterwarning.mp3',
+        masterWarningLoop:'pmdg_777_masterwarning.mp3',
+        masterCaution:'master_caution.mp3'
+      },
       callouts:{
         altitude:{2500:'2500-ft-over-the-ground.mp3',1000:'1000-ft-over-the-ground.mp3',500:'500-ft-over-the-ground.mp3',400:'400-ft-over-the-ground.mp3',300:'300-ft-over-the-ground.mp3',200:'200-ft-over-the-ground.mp3',100:'100-ft-over-the-ground.mp3',50:'50-ft-over-the-ground.mp3',40:'40-ft-over-the-ground.mp3',30:'30-ft-over-the-ground.mp3',20:'20-ft-over-the-ground.mp3',10:'10-ft-over-the-ground.mp3'},
-        minimum:'minimums.mp3',approachingMinimums:'approaching-minimums.mp3',hundredAbove:'100-ft-over-the-ground.mp3'
+        minimum:'minimums.mp3',approachingMinimums:'approaching-minimums.mp3',hundredAbove:'100-ft-over-the-ground.mp3',v1:'airbus-v1-callout.mp3'
       }
     },
     airbus:{
@@ -8839,11 +8924,15 @@ const AVIATION_AUDIO_CONFIG={
         clearOfConflict:'airbus-clear-of-conflict-warning.mp3',
         tooLowGear:'airbus-too-low-gear-alarm-sound-high-quality.mp3',
         tooLowFlaps:'airbus-too-low-flaps-alarm-sound-high-quality.mp3',
-        windshear:'airbus-2x-windshear-ahead-warning.mp3'
+        windshear:'airbus-2x-windshear-ahead-warning.mp3',
+        masterWarning:'airbus-master-warn.mp3',
+        masterWarningAlt:'airbus-master-warning-sound-2.mp3',
+        masterWarningLoop:'airbus-master-warning-sfx_120bpm.wav',
+        masterCaution:'airbus-master-caution-sound-normal-pitch.mp3'
       },
       callouts:{
         altitude:{2500:'airbus-gpws-callout-v2-2500-ft.mp3',2000:'airbus-gpws-callout-v2-2000-ft.mp3',1000:'airbus-gpws-callout-v2-1000-ft.mp3',500:'airbus-gpws-callout-v2-500-ft.mp3',400:'airbus-gpws-callout-v2-400-ft.mp3',300:'airbus-gpws-callout-v2-300-ft.mp3',200:'airbus-gpws-callout-v2-200-ft.mp3',100:'airbus-gpws-callout-v2-100-ft.mp3',70:'airbus-gpws-callout-v2-70-ft.mp3',60:'airbus-gpws-callout-v2-60-ft.mp3',50:'airbus-gpws-callout-v2-50-ft.mp3',40:'airbus-gpws-callout-v2-40-ft.mp3',30:'airbus-gpws-callout-v2-30-ft.mp3',20:'airbus-gpws-callout-v2-20-ft.mp3',10:'10.wav',5:'airbus-gpws-callout-v2-5-ft.mp3'},
-        minimum:'airbus-gpws-callout-v2-minimum.mp3',approachingMinimums:'approaching-minimums.mp3',hundredAbove:'airbus-gpws-callout-v2-100-ft.mp3'
+        minimum:'airbus-gpws-callout-v2-minimum.mp3',approachingMinimums:'approaching-minimums.mp3',hundredAbove:'airbus-gpws-callout-v2-100-ft.mp3',v1:'airbus-v1-callout.mp3'
       }
     }
   }
@@ -8879,15 +8968,16 @@ const AVIATION_ALERT_AUDIO=(function(){
     if(!file){console.warn('No audio file configured for alert:',key);if(isOneShot)finishOneShot(serial);return;}
     if(typeof stopAllCallouts==='function')stopAllCallouts();
     const token=++serial,audio=new Audio(resolveAudioPath(file));
+    audio.preload='auto';
     audio.volume=volume();
-    audio.loop=!isOneShot;
+    audio.loop=!isOneShot&&!(repeatMs>0);
     current={id,key,file,audio,token};
     const finish=(retry=false)=>{
       if(token!==serial||!current||current.token!==token)return;
       current=null;
       if(isOneShot){finishOneShot(token);return;}
       waitingId=id;
-      repeatTimer=setTimeout(()=>{repeatTimer=null;waitingId=null;reconcile();},retry?750:Math.max(500,repeatMs));
+      repeatTimer=setTimeout(()=>{repeatTimer=null;waitingId=null;reconcile();},retry?650:Math.max(400,repeatMs));
     };
     audio.onended=()=>finish(false);
     audio.onerror=()=>{
@@ -9049,9 +9139,12 @@ const SFX_MAP=[
   [/climb,? climb/,'climb','alert'],
   [/increase descen/,'increase-descend.mp3'],
   [/monitor vertical speed/,'monitorVerticalSpeed','alert'],
+  [/maintain,? maintain vertical speed/,'maintain-maintain-vertical-speed.mp3'],
   [/maintain vertical speed/,'maintainVerticalSpeed','alert'],
   [/adjust vertical speed|^adjust$/,'adjustVerticalSpeed','alert'],
-  [/level off/,'levelOff','alert'],[/startup/,'STRTUP.wav']
+  [/level off/,'levelOff','alert'],[/startup/,'STRTUP.wav'],
+  [/\bv1\b|vee one/,'airbus-v1-callout.mp3'],
+  [/cabin chime|attendant chime|cabin call/,'ATTEND.wav']
 ];
 const SFX_BASES=['assets/',''];window._minsT=0;
 let _sfxSeq=0;
@@ -9059,28 +9152,44 @@ let _sfxSeq=0;
    so a repeating warning never stacks on top of itself or on top of text-to-speech. */
 function stopAllCallouts(){
   _sfxSeq++;
-  try{if(_sfxCur){_sfxCur.onerror=null;_sfxCur.pause();_sfxCur=null;}}catch(e){}
+  try{if(_sfxCur){_sfxCur.onended=null;_sfxCur.onerror=null;_sfxCur.pause();_sfxCur=null;}}catch(e){}
   try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}
 }
 function playSfx(file,onFail,opts){
+  const vol=typeof masterVol==='number'?masterVol:1;
+  if(vol<=0)return;
   const pri=(opts&&typeof opts.priority==='number')?opts.priority:5;
   if(AVIATION_ALERT_AUDIO.hasHigherPriority(pri))return;
-  AVIATION_ALERT_AUDIO.yieldBelow(pri);
+  const holdMs=(opts&&typeof opts.holdMs==='number')?opts.holdMs:(pri>=4?1050:1800);
+  AVIATION_ALERT_AUDIO.yieldBelow(pri,holdMs);
   stopAllCallouts();const myId=_sfxSeq;
   const combos=/^https?:\/\//.test(file)?[file]:[...new Set([resolveAudioPath(file),...SFX_BASES.map(b=>b+file)])];
   let i=0;
   const tryNext=()=>{
     if(myId!==_sfxSeq)return;
-    if(i>=combos.length){onFail&&onFail();return;}
-    const a=new Audio(combos[i++]);a.volume=masterVol!==undefined?masterVol:1;
+    if(i>=combos.length){AVIATION_ALERT_AUDIO.releaseHold();onFail&&onFail();return;}
+    const a=new Audio(combos[i++]);a.volume=vol;a.preload='auto';
+    a.onended=()=>{if(myId===_sfxSeq){_sfxCur=null;AVIATION_ALERT_AUDIO.releaseHold();}};
     a.onerror=()=>{if(myId===_sfxSeq)tryNext();};
     _sfxCur=a;
-    a.play().catch(()=>{if(myId!==_sfxSeq)return;if(a.error)tryNext();else onFail&&onFail();});
+    a.play().catch(()=>{if(myId!==_sfxSeq)return;if(a.error)tryNext();else{AVIATION_ALERT_AUDIO.releaseHold();onFail&&onFail();}});
   };
   tryNext();
 }
-const _ttsFallback=(t,rate,pri=5)=>{try{if(!AVIATION_ALERT_AUDIO.hasHigherPriority(pri)&&window.speechSynthesis&&atc.voice){AVIATION_ALERT_AUDIO.yieldBelow(pri);speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=rate||1.15;u.pitch=.8;speechSynthesis.speak(u);}}catch(e){}};
-const speak=(t,rate,opts)=>{const l=t.toLowerCase();const basePri=(opts&&typeof opts.priority==='number')?opts.priority:6;for(const [re,f,kind] of SFX_MAP){if(re.test(l)){
+const _ttsFallback=(t,rate,pri=5)=>{try{
+  const vol=typeof masterVol==='number'?masterVol:1;
+  if(vol<=0)return;
+  if(!AVIATION_ALERT_AUDIO.hasHigherPriority(pri)&&window.speechSynthesis){
+    AVIATION_ALERT_AUDIO.yieldBelow(pri,1200);speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t);u.rate=rate||1.15;u.pitch=.8;u.volume=vol;
+    u.onend=()=>AVIATION_ALERT_AUDIO.releaseHold();
+    speechSynthesis.speak(u);
+  }}catch(e){}};
+const speak=(t,rate,opts)=>{
+  const vol=typeof masterVol==='number'?masterVol:1;
+  if(vol<=0)return;
+  const l=t.toLowerCase();const basePri=(opts&&typeof opts.priority==='number')?opts.priority:6;
+  for(const [re,f,kind] of SFX_MAP){if(re.test(l)){
     if(kind==='alt'&&performance.now()/1000-window._minsT<1.3)return;
     let file,pri=basePri;
     if(kind==='alt'){file=pickCallout('altitude',Number(f));pri=4;}
@@ -9088,17 +9197,118 @@ const speak=(t,rate,opts)=>{const l=t.toLowerCase();const basePri=(opts&&typeof 
     else if(kind==='aprmin'){file=pickCallout('approachingMinimums');pri=4;}
     else if(kind==='gear'){file=profileAudioConfig().alerts.tooLowGear||f;pri=4;}
     else if(kind==='flaps'){file=profileAudioConfig().alerts.tooLowFlaps||f;pri=5;}
-    else if(kind==='fire'){if(activeAudioProfile()==='md')file='md-engine-'+f+'-fire.mp3';else{_ttsFallback(t,rate,2);return;}}
+    else if(kind==='fire'){
+      if(activeAudioProfile()==='md')file='md-engine-'+f+'-fire.mp3';
+      else{masterWarn(true);_ttsFallback(t,rate,2);return;}
+    }
     else if(kind==='coc'){AVIATION_ALERT_AUDIO.playOnce('clearOfConflict',null,10);return;}
-    else if(kind==='wsahead'||kind==='windshear'){file=profileAudioConfig().alerts.windshear||f;pri=1;}
-    else if(kind==='apdisc'){file=BOEING_747_SET.has(window._activeModelId)?'APDISC.wav':BOEING_SET.has(window._activeModelId)?'boeing-ap-disconnect.mp3':f;pri=3;}
+    else if(kind==='wsahead'||kind==='windshear'){file=profileAudioConfig().alerts.windshear||f;pri=0;}
+    else if(kind==='apdisc'){
+      file=MD_SET.has(window._activeModelId)?'APDIS2.wav':BOEING_747_SET.has(window._activeModelId)?'APDISC.wav':BOEING_SET.has(window._activeModelId)?'boeing-ap-disconnect.mp3':f;
+      pri=3;
+    }
     else if(kind==='alert'){AVIATION_ALERT_AUDIO.playOnce(f,null,9);return;}
     else file=f;
-    if(atc.voice){if(file)playSfx(file,()=>_ttsFallback(t,rate,pri),{priority:pri});else _ttsFallback(t,rate,pri);}
+    if(file)playSfx(file,()=>_ttsFallback(t,rate,pri),{priority:pri});
+    else _ttsFallback(t,rate,pri);
     return;
   }}
-  _ttsFallback(t,rate,basePri);};
-function masterWarn(){if(atc.voice&&AIRBUS_SET.has(window._activeModelId))playSfx('airbus-master-warning-sound-2.mp3');}
+  _ttsFallback(t,rate,basePri);
+};
+const MASTER_CHIME=(function(){
+  let warnAudio=null,cautAudio=null,warnLoop=false,warnTimer=null;
+  const vol=()=>typeof masterVol==='number'?Math.max(0,Math.min(1,masterVol)):0.6;
+  const playFile=(file,loop,onRef)=>{
+    const v=vol();if(v<=0||!file)return null;
+    try{
+      const a=new Audio(resolveAudioPath(file));
+      a.volume=v;a.loop=!!loop;a.preload='auto';
+      a.play().catch(()=>{});
+      onRef&&onRef(a);
+      return a;
+    }catch(e){return null;}
+  };
+  const stopWarn=()=>{
+    warnLoop=false;
+    if(warnTimer){clearTimeout(warnTimer);warnTimer=null;}
+    if(warnAudio){try{warnAudio.onended=null;warnAudio.pause();}catch(e){}warnAudio=null;}
+  };
+  const stopCaut=()=>{
+    if(cautAudio){try{cautAudio.onended=null;cautAudio.pause();}catch(e){}cautAudio=null;}
+  };
+  const startWarn=(continuous=true)=>{
+    if(vol()<=0)return;
+    const cfg=profileAudioConfig().alerts||{};
+    const isAb=activeAudioProfile()==='airbus';
+    const file=continuous?(cfg.masterWarningLoop||cfg.masterWarning||'pmdg_777_masterwarning.mp3'):(cfg.masterWarning||cfg.masterWarningAlt||'pmdg_777_masterwarning.mp3');
+    if(warnAudio&&warnLoop===!!continuous&&warnAudio._file===file)return;
+    stopWarn();
+    warnLoop=!!continuous;
+    const au=playFile(file,!!continuous,a=>{warnAudio=a;});
+    if(au){
+      au._file=file;
+      if(!continuous){
+        au.onended=()=>{if(warnAudio===au)warnAudio=null;};
+        if(isAb&&cfg.masterWarningAlt&&cfg.masterWarningAlt!==file){
+          warnTimer=setTimeout(()=>{if(!DSP.warnAck&&vol()>0&&typeof updateFaultHUD==='function'&&window._cockpitAlerts?.warning)playFile(cfg.masterWarningAlt,false,a=>{warnAudio=a;if(a)a._file=cfg.masterWarningAlt;});},950);
+        }
+      }
+    }
+  };
+  const triggerCaut=()=>{
+    if(vol()<=0)return;
+    const cfg=profileAudioConfig().alerts||{};
+    const file=cfg.masterCaution||'master_caution.mp3';
+    stopCaut();
+    playFile(file,false,a=>{cautAudio=a;});
+  };
+  const syncVol=()=>{
+    const v=vol();
+    if(v<=0){stopWarn();stopCaut();return;}
+    if(warnAudio)warnAudio.volume=v;
+    if(cautAudio)cautAudio.volume=v;
+  };
+  return {startWarning:startWarn,stopWarning:stopWarn,triggerCaution:triggerCaut,stopCaution:stopCaut,stopAll:()=>{stopWarn();stopCaut();},syncVolume:syncVol};
+})();
+function masterWarn(continuous=true){MASTER_CHIME.startWarning(continuous);}
+function masterCaution(){MASTER_CHIME.triggerCaution();}
+window.playCabinChime=function(){
+  const v=typeof masterVol==='number'?masterVol:0.6;
+  if(v<=0)return;
+  try{const a=new Audio(resolveAudioPath('ATTEND.wav'));a.volume=v;a.preload='auto';a.play().catch(()=>{});}catch(e){}
+};
+window.acknowledgeMasterWarning=function(){
+  const hadActive=!!(window._cockpitAlerts&&window._cockpitAlerts.warning);
+  if(hadActive&&!DSP.warnAck){
+    DSP.warnAck=true;MASTER_CHIME.stopWarning();
+    if(typeof showMsg==='function')showMsg('MASTER WARNING SILENCED',1400);
+  }else if(!hadActive){
+    window._mwTestFlash=true;
+    masterWarn(false);
+    if(typeof showMsg==='function')showMsg('MASTER WARNING TEST',1200);
+    setTimeout(()=>{window._mwTestFlash=false;if(typeof updateFaultHUD==='function')updateFaultHUD();if(window._paintPanelControls)window._paintPanelControls();},1100);
+  }else{
+    DSP.warnAck=true;MASTER_CHIME.stopWarning();
+  }
+  if(typeof updateFaultHUD==='function')updateFaultHUD();
+  if(window._paintPanelControls)window._paintPanelControls();
+};
+window.acknowledgeMasterCaution=function(){
+  const hadActive=!!(window._cockpitAlerts&&window._cockpitAlerts.caution);
+  if(hadActive&&!DSP.cautionAck){
+    DSP.cautionAck=true;MASTER_CHIME.stopCaution();
+    if(typeof showMsg==='function')showMsg('MASTER CAUTION ACKNOWLEDGED',1400);
+  }else if(!hadActive){
+    window._mcTestFlash=true;
+    masterCaution();
+    if(typeof showMsg==='function')showMsg('MASTER CAUTION TEST',1200);
+    setTimeout(()=>{window._mcTestFlash=false;if(typeof updateFaultHUD==='function')updateFaultHUD();if(window._paintPanelControls)window._paintPanelControls();},900);
+  }else{
+    DSP.cautionAck=true;MASTER_CHIME.stopCaution();
+  }
+  if(typeof updateFaultHUD==='function')updateFaultHUD();
+  if(window._paintPanelControls)window._paintPanelControls();
+};
 
 let masterVol=.6,_prevVol=.6;
 let audioUnlocked=false;
@@ -9188,8 +9398,8 @@ const AMB=(function(){
   return {update,setVol:v=>{masterVol=v;try{if(master)master.gain.value=v;}catch(e){}},ensure};
 })();
 window.addEventListener('keydown',e=>{if(e.code==='KeyY'&&!/INPUT|SELECT|TEXTAREA/.test((e.target||{}).tagName||'')){
-  if(masterVol>0){_prevVol=masterVol;AMB.setVol(0);AVIATION_ALERT_AUDIO.setVolume(0);showMsg('SOUND MUTED',1200);}
-  else{AMB.setVol(_prevVol||.6);AVIATION_ALERT_AUDIO.setVolume(masterVol);showMsg('SOUND ON',1200);}
+  if(masterVol>0){_prevVol=masterVol;AMB.setVol(0);AVIATION_ALERT_AUDIO.setVolume(0);MASTER_CHIME.syncVolume();showMsg('SOUND MUTED',1200);}
+  else{AMB.setVol(_prevVol||.6);AVIATION_ALERT_AUDIO.setVolume(masterVol);MASTER_CHIME.syncVolume();showMsg('SOUND ON',1200);}
 }});
 scene.registerBeforeRender(()=>{try{AMB.update(Math.min(.05,engine.getDeltaTime()/1000));}catch(e){}});
 const unlockAudio=()=>{
@@ -9228,39 +9438,47 @@ function xfUpdate(dt){
     const on=Object.keys(faults.latched).filter(k=>faults.latched[k]&&k!=='CHAOS');if(on.length>2)faults.clear(on[0]);
     if(pool.length)faults.inject(pool[(Math.random()*pool.length)|0]);}}
   const gh=ACFG.gearHeight||2.5,agl=Math.max(0,(plane.pos.y-sampleSurface(plane.pos.x,plane.pos.z)-gh)*3.28084),vs=plane.vel.y*196.85,kts=plane.speed*1.94384;
+  if(!air&&plane.onGround&&!plane.crashed){
+    const v1Kts=Math.round(Math.max(52,Math.min(134,Math.sqrt(ACFG.mass/Math.max(10,ACFG.wingArea))*5.4)));
+    if(!XF._v1Said&&plane.throttle>0.45&&kts>=v1Kts){
+      XF._v1Said=true;
+      showMsg('V1 · '+v1Kts+' KT',1300);
+      playSfx('airbus-v1-callout.mp3',null,{priority:4,holdMs:900});
+    }else if(kts<35)XF._v1Said=false;
+  }
   if(air&&vs<-150&&!f('RADALT_FAIL')){
     const steps=[[2500,'TWENTY FIVE HUNDRED'],[2000,'TWO THOUSAND'],[1000,'ONE THOUSAND'],[500,'FIVE HUNDRED'],[400,'FOUR HUNDRED'],[300,'THREE HUNDRED'],[200,'TWO HUNDRED'],[100,'ONE HUNDRED'],[70,'SEVENTY'],[60,'SIXTY'],[50,'FIFTY'],[40,'FORTY'],[30,'THIRTY'],[20,'TWENTY'],[10,'TEN'],[5,'FIVE']];
     for(const [h,t] of steps){if((XF.lastAgl>h&&agl<=h&&plane.gearPos>.8)||(XF.lastAgl>h&&agl<=h&&h>=500)){
-      showMsg(t,900);
-      if(h===20&&activeAudioProfile()==='airbus')window.aviationAlerts.callout('retard');
+      showMsg(h===20&&activeAudioProfile()==='airbus'?'RETARD · 20':t,900);
+      if(h===20&&activeAudioProfile()==='airbus')playSfx('airbus-gpws-callout-v2-20-ft.mp3',null,{priority:4,holdMs:700});
       else speak(t.toLowerCase(),1.3,{priority:4});
       break;}}
   }
-  let gpwsAlert=null;
-  const queueGpws=(id,key,priority,label,phrase,repeatMs,duration=1500)=>{
-    if(!gpwsAlert||priority<gpwsAlert.priority)gpwsAlert={id,key,priority,label,phrase,repeatMs,duration};
-  };
+  const gpwsConditions=[];
   if(air&&!f('RADALT_FAIL')){
-    if(!AIRSYS.gpws.terrainOverride&&agl<700&&agl>30&&vs<-1400)
-      queueGpws('pullup','pullUp',0,'PULL UP','pull up. pull up.',1800,1300);
-    if(!AIRSYS.gpws.terrainOverride&&agl<250&&agl>30&&plane.gearPos<.5&&vs<-500)
-      queueGpws('terrain','tooLowTerrain',2,'TOO LOW TERRAIN','too low terrain',3200);
-    if(agl<2500&&agl>40&&-vs>Math.max(850,900+agl*.15))
-      queueGpws('sink','sinkRate',3,'SINK RATE','sink rate',3600,1300);
-    if(!AIRSYS.gpws.gearOverride&&agl<1200&&agl>100&&vs<-100&&plane.gearPos<.5&&kts>80)
-      queueGpws('gear','tooLowGear',4,'TOO LOW GEAR','too low gear',4500);
-    if(!AIRSYS.gpws.flapOverride&&agl<1000&&agl>100&&vs<-100&&plane.flaps<1&&plane.gearPos>.8&&kts>80)
-      queueGpws('flaps','tooLowFlaps',5,'TOO LOW FLAPS','too low flaps',4500);
-    const ils=window._ilsDev;
-    if(!AIRSYS.gpws.glideslopeInhibit&&ils&&ils.valid&&agl<1500&&agl>100&&vs<-100&&ils.gs<-.35)
-      queueGpws('glideslope','glideslope',6,'GLIDESLOPE','glideslope',ils.gs<-1.2?3000:4500);
+    if(!AIRSYS.gpws.terrainOverride&&agl<700&&agl>25&&vs<-1400)
+      gpwsConditions.push({id:'pullup',key:'pullUp',priority:1,label:'PULL UP',repeatMs:1700,duration:1300});
+    if(!AIRSYS.gpws.terrainOverride&&agl<250&&agl>25&&plane.gearPos<.5&&vs<-500)
+      gpwsConditions.push({id:'terrain',key:'tooLowTerrain',priority:2,label:'TOO LOW TERRAIN',repeatMs:2800,duration:1500});
+    if(agl<2500&&agl>30&&-vs>Math.max(850,900+agl*.15))
+      gpwsConditions.push({id:'sink',key:'sinkRate',priority:3,label:'SINK RATE',repeatMs:2400,duration:1300});
+    const ils=window._ilsGpwsDev||window._ilsDev;
+    if(!AIRSYS.gpws.glideslopeInhibit&&ils&&ils.valid&&agl<1500&&agl>50&&(vs<-50||(plane.gearPos>.5&&vs<180))&&ils.gs<-.32)
+      gpwsConditions.push({id:'glideslope',key:'glideslope',priority:5,label:'GLIDESLOPE',repeatMs:ils.gs<-1.0?2400:3400,duration:1500});
+    if(!AIRSYS.gpws.gearOverride&&agl<1200&&agl>90&&vs<-100&&plane.gearPos<.5&&kts>80)
+      gpwsConditions.push({id:'gear',key:'tooLowGear',priority:4,label:'TOO LOW GEAR',repeatMs:4000,duration:1500});
+    if(!AIRSYS.gpws.flapOverride&&agl<1000&&agl>90&&vs<-100&&plane.flaps<1&&plane.gearPos>.8&&kts>80)
+      gpwsConditions.push({id:'flaps',key:'tooLowFlaps',priority:5,label:'TOO LOW FLAPS',repeatMs:4000,duration:1500});
   }
-  for(const id of ['pullup','terrain','sink','gear','flaps','glideslope']){
-    if(gpwsAlert&&gpwsAlert.id===id){
-      const changed=AVIATION_ALERT_AUDIO.setCondition('gpws-'+id,gpwsAlert.key,gpwsAlert.priority,gpwsAlert.repeatMs);
-      if(changed)showMsg('⚠ '+gpwsAlert.label,gpwsAlert.duration);
+  const gpwsMap=new Map(gpwsConditions.map(c=>[c.id,c]));
+  for(const id of ['pullup','terrain','sink','glideslope','gear','flaps']){
+    const spec=gpwsMap.get(id);
+    if(spec){
+      const changed=AVIATION_ALERT_AUDIO.setCondition('gpws-'+id,spec.key,spec.priority,spec.repeatMs);
+      if(changed)showMsg('⚠ '+spec.label,spec.duration);
     }else AVIATION_ALERT_AUDIO.resolve('gpws-'+id);
   }
+  window._gpwsActiveIds=Array.from(gpwsMap.keys());
   for(const key of ['L','R']){
     const fault='ENG_FIRE_'+key;
     if(!f(fault)){XF.fireSaid[key]=0;continue;}
@@ -9330,10 +9548,14 @@ const MINS={on:true,dh:200,last:9999,appr:false,hit:false,bank:0,ter:0,os:0,apPr
     let bankActive=false;
     if(air&&agl>30&&agl<2500){plane.quat.toRotationMatrix(_nm);const bk=Math.abs(Math.asin(BABYLON.Scalar.Clamp(BABYLON.Vector3.TransformNormal(new BABYLON.Vector3(1,0,0),_nm).y,-1,1))*180/Math.PI);
       bankActive=bk>40;}
-    if(bankActive){if(AVIATION_ALERT_AUDIO.setCondition('gpws-bank-angle','bankAngle',8,4500))showMsg('⚠ BANK ANGLE',1200);}
+    if(bankActive){if(AVIATION_ALERT_AUDIO.setCondition('gpws-bank-angle','bankAngle',7,3500))showMsg('⚠ BANK ANGLE',1200);}
     else AVIATION_ALERT_AUDIO.resolve('gpws-bank-angle');
     if(air&&kts>345){if(now-MINS.os>3.5){MINS.os=now;showMsg('⚠ OVERSPEED',1500);speak('overspeed');}}else if(kts<335)MINS.os=0;
-    const windshearActive=air&&faults.has('MICROBURST');
+    const inWxrCell=window._wxrInside;
+    const wxStormShear=air&&agl>20&&agl<2200&&(currentWeather.turb>=1.4||(inWxrCell&&inWxrCell.lvl>=3));
+    const reactiveShear=air&&(window._reactiveWindshearUntil||0)>performance.now();
+    const windshearActive=air&&(faults.has('MICROBURST')||wxStormShear||reactiveShear);
+    window._wxShearActive=windshearActive;
     if(windshearActive){if(AVIATION_ALERT_AUDIO.setCondition('gpws-windshear','windshear',0,2000))showMsg('⚠ WINDSHEAR',1500);}
     else AVIATION_ALERT_AUDIO.resolve('gpws-windshear');
     let terrainKey=null;
@@ -9342,11 +9564,42 @@ const MINS={on:true,dh:200,last:9999,appr:false,hit:false,bank:0,ter:0,os:0,apPr
       if(t2>plane.pos.y-60)terrainKey='terrainAhead';
       else if(t1>plane.pos.y-60&&plane.gearPos<.5)terrainKey='terrain';
     }
-    if(terrainKey){if(AVIATION_ALERT_AUDIO.setCondition('gpws-terrain-ahead',terrainKey,1,2500))showMsg('⚠ TERRAIN · PULL UP',1800);}
+    if(terrainKey){if(AVIATION_ALERT_AUDIO.setCondition('gpws-terrain-ahead',terrainKey,2,2500))showMsg('⚠ TERRAIN · PULL UP',1800);}
     else AVIATION_ALERT_AUDIO.resolve('gpws-terrain-ahead');
     const dontSinkActive=air&&agl<700&&agl>60&&vs<-200&&plane.gearPos<.3&&plane.flaps<=1&&kts>140;
-    if(dontSinkActive){if(AVIATION_ALERT_AUDIO.setCondition('gpws-dont-sink','dontSink',3,3500))showMsg("⚠ DON'T SINK",1200);}
+    if(dontSinkActive){if(AVIATION_ALERT_AUDIO.setCondition('gpws-dont-sink','dontSink',4,3500))showMsg("⚠ DON'T SINK",1200);}
     else AVIATION_ALERT_AUDIO.resolve('gpws-dont-sink');
+
+    // Sync Master Warning / Master Caution edge detection with live GPWS & flight warnings
+    const gpwsIds=Array.isArray(window._gpwsActiveIds)?window._gpwsActiveIds:[];
+    const warnTags=[];const cautTags=[];
+    if(air&&plane.stall)warnTags.push('stall');
+    if(air&&kts>345)warnTags.push('overspeed');
+    if(windshearActive)warnTags.push('windshear');
+    if(terrainKey)warnTags.push('terrain-ahead');
+    if(gpwsIds.includes('pullup'))warnTags.push('pullup');
+    if(gpwsIds.includes('terrain'))warnTags.push('low-terrain');
+    if(gpwsIds.includes('sink'))cautTags.push('sinkrate');
+    if(gpwsIds.includes('glideslope'))cautTags.push('glideslope');
+    if(gpwsIds.includes('gear'))cautTags.push('low-gear');
+    if(gpwsIds.includes('flaps'))cautTags.push('low-flaps');
+    if(dontSinkActive)cautTags.push('dont-sink');
+    if(bankActive)cautTags.push('bank');
+    if(air&&(currentWeather.turb>0.8||(inWxrCell&&inWxrCell.lvl>=2)))cautTags.push('wx-turb');
+    const hasNewWarn=warnTags.some(tag=>!(XF._prevWarnSet&&XF._prevWarnSet.has(tag)));
+    const hasNewCaut=cautTags.some(tag=>!(XF._prevCautSet&&XF._prevCautSet.has(tag)));
+    XF._prevWarnSet=new Set(warnTags);
+    XF._prevCautSet=new Set(cautTags);
+    window._flightAlertState={warning:warnTags.length>0,caution:cautTags.length>0,continuous:warnTags.some(t=>t==='stall'||t==='windshear'||t==='pullup')};
+    if(hasNewWarn){
+      DSP.warnAck=false;
+      masterWarn(warnTags.some(t=>t==='stall'||t==='windshear'||t==='pullup'));
+    }
+    if(hasNewCaut){
+      DSP.cautionAck=false;
+      masterCaution();
+    }
+
     if(AP.master&&AP.altMode&&air){const d=Math.abs(AP.altTarget-plane.pos.y*3.28084);
       if(d<1000&&d>250&&vs*(AP.altTarget-plane.pos.y*3.28084)>0&&!MINS.altAl){MINS.altAl=true;showMsg('ALTITUDE ALERT',1500);speak('altitude alert');}
       if(d<60&&MINS.altAl){MINS.altAl=false;MINS.cap=true;speak('altitude entering');}
@@ -14840,38 +15093,43 @@ void main(){
   function gpwsTick(){
     requestAnimationFrame(gpwsTick);
     try{
-      if(typeof plane==='undefined'||plane.crashed||plane.onGround)return;
-      const ghP=typeof ghPreview!=='undefined'?ghPreview:0;
-      const agl=(plane.pos.y-ghP)*3.28084;
-      const vsi=(plane.vel?.y||0)*196.85; // positive = climbing
+      if(typeof plane==='undefined'||plane.crashed||plane.onGround){
+        if(_pullUpEl)_pullUpEl.style.display='none';
+        return;
+      }
+      const surf=(typeof sampleSurface==='function')?sampleSurface(plane.pos.x,plane.pos.z):0;
+      const gh=(typeof ACFG!=='undefined'&&ACFG.gearHeight)?ACFG.gearHeight:2.5;
+      const agl=Math.max(0,(plane.pos.y-surf-gh)*3.28084);
+      const vsi=(plane.vel?.y||0)*196.85;
       const el=getPullUpEl();
       const now=performance.now();
+      const ids=Array.isArray(window._gpwsActiveIds)?window._gpwsActiveIds:[];
 
-      // SINK RATE warning 500–200ft
-      if(agl<500&&agl>50&&vsi<-1200&&now>_puCooldown){
-        el.textContent='⚠ SINK RATE';
-        el.style.background='rgba(200,120,0,.92)';
-        el.style.display='block';
-        _puCooldown=now+3500;
-        setTimeout(()=>{el.style.display='none';},2000);
-      }
-      // PULL UP below 200ft with heavy sink
-      if(agl<200&&agl>0&&vsi<-1800&&now>_puCooldown){
+      if((ids.includes('pullup')||(!AIRSYS.gpws.terrainOverride&&agl<250&&agl>15&&vsi<-1400))&&now>_puCooldown){
         el.textContent='▲ PULL UP  PULL UP ▲';
         el.style.background='rgba(200,0,0,.92)';
         el.style.display='block';
-        _puCooldown=now+4000;
-        // Screen flash
+        _puCooldown=now+2500;
         try{if(typeof wxFlash!=='undefined'){wxFlash.style.opacity='.35';setTimeout(()=>{wxFlash.style.opacity='0';},200);}}catch(e){}
-        setTimeout(()=>{el.style.display='none';},2500);
-      }
-      // TOO LOW TERRAIN
-      if(!AIRSYS.gpws.terrainOverride&&agl<80&&agl>0&&vsi<-600&&now>_puCooldown){
+        setTimeout(()=>{el.style.display='none';},1800);
+      }else if((ids.includes('terrain')||(!AIRSYS.gpws.terrainOverride&&agl<250&&agl>20&&plane.gearPos<.5&&vsi<-500))&&now>_puCooldown){
         el.textContent='⚠ TOO LOW TERRAIN';
         el.style.background='rgba(200,0,0,.88)';
         el.style.display='block';
-        _puCooldown=now+4000;
-        setTimeout(()=>{el.style.display='none';},2200);
+        _puCooldown=now+2800;
+        setTimeout(()=>{el.style.display='none';},1800);
+      }else if((ids.includes('sink')||(agl<2500&&agl>30&&-vsi>Math.max(850,900+agl*.15)))&&now>_puCooldown){
+        el.textContent='⚠ SINK RATE';
+        el.style.background='rgba(200,120,0,.92)';
+        el.style.display='block';
+        _puCooldown=now+2600;
+        setTimeout(()=>{el.style.display='none';},1600);
+      }else if(ids.includes('glideslope')&&now>_puCooldown){
+        el.textContent='⚠ GLIDESLOPE';
+        el.style.background='rgba(200,120,0,.92)';
+        el.style.display='block';
+        _puCooldown=now+2800;
+        setTimeout(()=>{el.style.display='none';},1600);
       }
     }catch(e){}
   }
@@ -15788,22 +16046,28 @@ void main(){
       // ── Wind shear detector ────────────────────────────────
       if (!plane.onGround && !plane.crashed) {
         const hspd = Math.hypot(plane.vel.x, plane.vel.z);
-        const dspd = hspd - lastHspd;
-        // Sudden airspeed drop > 18 kt/s AND low altitude
-        const altFt = plane.pos.y * 3.28084;
-        if (dspd < -18 && altFt < 4000) {
-          wsTimer = 5;
+        const dspdRate = (hspd - lastHspd) / Math.max(dt, 0.016); // m/s per s
+        const surfY = (typeof sampleSurface === 'function') ? sampleSurface(plane.pos.x, plane.pos.z) : 0;
+        const aglFt = Math.max(0, (plane.pos.y - surfY) * 3.28084);
+        const severeShearDrop = lastHspd > 15 && dspdRate < -7.5 && aglFt < 3500;
+        if (severeShearDrop || window._wxShearActive) {
+          if (severeShearDrop) window._reactiveWindshearUntil = performance.now() + 4500;
+          wsTimer = Math.max(wsTimer, severeShearDrop ? 4.5 : 0.4);
           wsActive = true;
           wsEl.style.display = 'block';
-          try { if (typeof showMsg !== 'undefined') showMsg('⚠ WIND SHEAR · WIND SHEAR · WIND SHEAR', 5000); } catch(e) {}
+          if (severeShearDrop) {
+            try { if (typeof showMsg !== 'undefined') showMsg('⚠ WIND SHEAR · INCREASE THRUST', 4000); } catch(e) {}
+          }
         }
         lastHspd = hspd;
         if (wsTimer > 0) {
           wsTimer -= dt;
-          // Blink effect
           wsEl.style.opacity = (Math.floor(now * 4) % 2 === 0) ? '1' : '0.4';
-          if (wsTimer <= 0) { wsEl.style.display = 'none'; wsActive = false; }
+          if (wsTimer <= 0 && !window._wxShearActive) { wsEl.style.display = 'none'; wsActive = false; }
         }
+      } else {
+        lastHspd = Math.hypot(plane.vel.x, plane.vel.z);
+        if (wsActive) { wsEl.style.display = 'none'; wsActive = false; wsTimer = 0; }
       }
 
       // ── Stall buffet camera shake ──────────────────────────

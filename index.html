@@ -132,7 +132,7 @@ body.cockpit #camBadge{opacity:0}
 
 /* warnings */
 #stallWarn{
-  position:absolute;left:50%;top:120px;transform:translateX(-50%);
+  position:absolute;left:50%;top:116px;transform:translateX(-50%);
   font-size:14px;font-weight:800;letter-spacing:2.5px;
   color:#fff;opacity:0;transition:opacity .15s;
   padding:10px 20px;border-radius:10px;
@@ -143,9 +143,10 @@ body.cockpit #camBadge{opacity:0}
 }
 #stallWarn.on{opacity:1;animation:pulse .5s infinite alternate}
 @keyframes pulse{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.04)}}
+@keyframes mwPulse{from{transform:scale(1);filter:brightness(1)}to{transform:scale(1.04);filter:brightness(1.22)}}
 
 #windWarn{
-  position:absolute;left:50%;top:168px;transform:translateX(-50%);
+  position:absolute;left:50%;top:164px;transform:translateX(-50%);
   font-size:12px;font-weight:700;letter-spacing:1.5px;
   color:#0b1220;opacity:0;transition:opacity .15s;
   padding:8px 16px;border-radius:10px;
@@ -323,21 +324,42 @@ body.cockpit #flightSidebar{opacity:.82}
 .faultRow.sev1{color:#fbbf24}
 .faultRow .rst{color:#8ba3c0;font-size:10px;letter-spacing:1px;font-weight:500}
 
-#masterWarn{position:absolute;left:50%;top:200px;transform:translateX(-50%);display:none;gap:12px;pointer-events:none}
-#masterWarn.on{display:flex}
+#masterWarn{
+  position:fixed;top:12px;right:140px;z-index:9996;
+  display:flex;align-items:center;gap:8px;pointer-events:auto;
+}
 #masterWarn>button{
   appearance:none;-webkit-appearance:none;cursor:pointer;font-family:inherit;
-  padding:10px 20px;border-radius:10px;
-  font-weight:800;letter-spacing:2.5px;font-size:13px;
-  display:none;
-  border:2px solid #000;
-  box-shadow:0 3px 0 #000;
+  padding:7px 11px;border-radius:9px;
+  font-weight:800;letter-spacing:1.1px;font-size:10.5px;
+  border:1px solid rgba(100,130,170,.35);
+  box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);
   text-transform:uppercase;
-  pointer-events:auto;
+  transition:transform .08s,background .15s,border-color .15s,box-shadow .15s,color .15s;
+  white-space:nowrap;
 }
-#masterWarn>button.show{display:block;animation:pulse .4s infinite alternate}
-#masterWarn .mw{background:#b91c1c;color:#fff}
-#masterWarn .mc{background:#d97706;color:#fff}
+#masterWarn>button:active{transform:translateY(1px)}
+#masterWarn .mw{background:rgba(48,12,15,.84);border-color:rgba(239,68,68,.42);color:#fca5a5}
+#masterWarn .mw:hover{background:rgba(82,18,22,.94);border-color:#ef4444;color:#fff}
+#masterWarn .mw.ack{background:#7f1d1d;border-color:#f87171;color:#fee2e2;box-shadow:0 0 12px rgba(239,68,68,.45)}
+#masterWarn .mw.show{
+  background:#dc2626;border-color:#fecaca;color:#fff;
+  box-shadow:0 0 18px rgba(239,68,68,.85),0 3px 0 #000;
+  animation:mwPulse .38s infinite alternate;
+}
+#masterWarn .mc{background:rgba(48,30,10,.84);border-color:rgba(245,158,11,.42);color:#fcd34d}
+#masterWarn .mc:hover{background:rgba(82,48,12,.94);border-color:#f59e0b;color:#fff}
+#masterWarn .mc.ack{background:#78350f;border-color:#fbbf24;color:#fef3c7;box-shadow:0 0 12px rgba(245,158,11,.45)}
+#masterWarn .mc.show{
+  background:#d97706;border-color:#fde68a;color:#fff;
+  box-shadow:0 0 18px rgba(245,158,11,.85),0 3px 0 #000;
+  animation:mwPulse .45s infinite alternate;
+}
+body.cockpit #masterWarn{right:14px}
+@media (max-width:980px){
+  #masterWarn{top:52px;right:12px}
+  body.cockpit #masterWarn{top:52px;right:12px}
+}
 
 #faultTriggers{position:fixed;top:56px;left:12px;z-index:9997;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
 #faultToggleBtn{display:none}
@@ -431,7 +453,8 @@ body.mobile #attitude{bottom:auto!important;top:8px!important;transform:translat
 body.mobile #tcas{right:8px!important;bottom:auto!important;top:96px!important;transform:scale(.7);transform-origin:top right}
 body.mobile #camBadge{top:auto;bottom:160px;opacity:.8;font-size:11px;padding:7px 14px}
 body.mobile #msgBox{top:auto!important;bottom:200px!important;font-size:12px}
-body.mobile #stallWarn,body.mobile #windWarn,body.mobile #masterWarn{top:104px!important}
+body.mobile #stallWarn,body.mobile #windWarn{top:104px!important}
+body.mobile #masterWarn{top:50px!important;right:10px!important}
 body.mobile #faultTriggers{bottom:auto!important;top:160px;left:8px;right:auto;align-items:flex-start}
 body.mobile #faultToggleBtn{padding:8px 10px;font-size:10px}
 body.mobile #faultButtons{max-height:45vh}
@@ -1361,6 +1384,7 @@ body:has(#overlay:not(.hidden)) #hudBar,
 body:has(#overlay:not(.hidden)) #camBadge,
 body:has(#overlay:not(.hidden)) #bootBadge,
 body:has(#overlay:not(.hidden)) #faultTriggers,
+body:has(#overlay:not(.hidden)) #masterWarn,
 body:has(#overlay:not(.hidden)) #fpHudPill {
   display: none !important;
 }
@@ -1623,6 +1647,10 @@ body.pfd-hidden #compass {
     </div>
   </div>
 </div>
+<div id="masterWarn" aria-label="Master warning and caution annunciators">
+  <button type="button" class="mw" id="mwWarn" aria-label="Acknowledge or test master warning" title="Master Warning · click to silence or test">MASTER WARN</button>
+  <button type="button" class="mc" id="mwCaution" aria-label="Acknowledge or test master caution" title="Master Caution · click to acknowledge or test">MASTER CAUT</button>
+</div>
 
 <aside id="flightSidebar" aria-label="Flight sidebar">
   <div id="sidebarContent">
@@ -1726,10 +1754,6 @@ body.pfd-hidden #compass {
   <div id="stallWarn">⚠ STALL</div>
   <div id="windWarn">⚠ WIND SHEAR / TURBULENCE</div>
   <div id="faultPanel"><div class="fh">FAULT LIST</div><div id="faultList"></div></div>
-  <div id="masterWarn">
-    <button type="button" class="mw" id="mwWarn" aria-label="Acknowledge master warning" title="Acknowledge master warning">MASTER WARNING</button>
-    <button type="button" class="mc" id="mwCaution" aria-label="Acknowledge master caution" title="Acknowledge master caution">MASTER CAUTION</button>
-  </div>
 </div>
 
 <div id="faultTriggers">
